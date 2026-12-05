@@ -71,6 +71,12 @@ test.describe("Groups tab — mobile dialog action bars", () => {
     await expect(bar).toBeVisible();
     await expectActionBarLayout(bar);
   });
+
+  test("New group defaults the currency to PHP", async ({ page }) => {
+    await openGroups(page);
+    await page.getByRole("button", { name: "New group" }).click();
+    await expect(page.locator("#group-currency")).toHaveValue("PHP");
+  });
 });
 
 test.describe("Groups tab — desktop dialog action bar", () => {

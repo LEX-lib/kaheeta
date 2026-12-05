@@ -3,6 +3,12 @@
 // currency.ts does not apply here.
 
 /**
+ * Kaheeta's primary currency. Used as the default for new groups and as the
+ * fallback when a stored group carries no `default_currency`.
+ */
+export const DEFAULT_CURRENCY = 'PHP'
+
+/**
  * A short list of common ISO currency codes for the per-expense picker. The
  * Select is editable, so any other code can still be typed in — this is just
  * the convenient set.
