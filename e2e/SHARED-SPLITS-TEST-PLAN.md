@@ -157,6 +157,7 @@ Each row: add an expense with the given method, then check the shares persisted 
 | SPL-H-4 | The feed | A `Settlement · settlement` row appears with the amount | ☐ |
 | SPL-H-5 | **Partial** settle: settle less than the full balance | Balance reduces by the settled amount (doesn't disappear) | ☐ |
 | SPL-H-6 | Try to settle **more** than owed | The amount field **auto-clamps** to the owed amount (can't exceed it); the submit-time "more than owed" toast is an unreachable backstop | ☐ |
+| SPL-H-7 | With 2+ balances, tap/click the already-selected balance again (double-tap) | Selection holds; the amount field stays prefilled and **Record settlement** stays enabled — no "all settled up" state | ☐ |
 
 ## I. Delete expense (soft delete)
 

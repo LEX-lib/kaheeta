@@ -152,21 +152,51 @@ function onCancel(): void {
     :is-saving="isSaving"
   >
     <form id="settle-up-form" class="space-y-4 pt-2" @submit.prevent="onSubmit">
-      <Message v-if="!selected" severity="success" :closable="false">
+      <Message v-if="balances.length === 0" severity="success" :closable="false">
         You're all settled up.
       </Message>
 
-      <template v-else>
+      <template v-else-if="selected">
         <div v-if="options.length > 1" class="flex flex-col gap-1">
-          <label class="text-sm" style="color: var(--color-typo-heading)">Balance</label>
-          <Listbox
-            v-model="selectedKey"
-            :options="options"
-            option-label="label"
-            option-value="key"
-            :disabled="isSaving"
-            list-style="max-height: 12rem"
-          />
+          <span id="settle-up-balance-label" class="text-sm" style="color: var(--color-typo-heading)">
+            Balance
+          </span>
+          <!-- A radio group, not a Listbox: PrimeVue's single-select Listbox
+               clears itself when the selected option is clicked again (double
+               tap/click, or tapping the pre-selected entry), which used to
+               collapse the form into a bogus "settled up" state. Exactly one
+               balance is always the target, so re-clicking must be a no-op.
+               Enter is swallowed below: Chromium implicitly submits the form
+               from a focused radio, which would record a settlement by accident
+               (the old Listbox consumed Enter). -->
+          <div
+            class="flex max-h-48 flex-col gap-1 overflow-y-auto"
+            role="radiogroup"
+            aria-labelledby="settle-up-balance-label"
+            @keydown.enter.prevent.stop
+          >
+            <div
+              v-for="option in options"
+              :key="option.key"
+              class="flex min-h-11 items-center gap-2 rounded px-1"
+            >
+              <RadioButton
+                :input-id="`settle-balance-${option.key}`"
+                v-model="selectedKey"
+                :value="option.key"
+                name="settle-balance"
+                :disabled="isSaving"
+              />
+              <label
+                :for="`settle-balance-${option.key}`"
+                class="flex-1 py-2 text-sm"
+                :class="isSaving ? 'cursor-default' : 'cursor-pointer'"
+                style="color: var(--color-typo-body)"
+              >
+                {{ option.label }}
+              </label>
+            </div>
+          </div>
         </div>
 
         <p class="text-sm" style="color: var(--color-typo-body)">
