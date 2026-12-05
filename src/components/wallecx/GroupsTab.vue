@@ -283,14 +283,23 @@ function onSimplifyChanged(value: boolean): void {
         </div>
       </div>
       <template #actions>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          outlined
-          :disabled="isCreating"
-          @click="createDialogRef?.closeWithoutGuard()"
-        />
-        <Button label="Create" icon="pi pi-check" :loading="isCreating" @click="submitCreate" />
+        <div class="flex gap-2">
+          <Button
+            label="Cancel"
+            severity="secondary"
+            outlined
+            fluid
+            :disabled="isCreating"
+            @click="createDialogRef?.closeWithoutGuard()"
+          />
+          <Button
+            label="Create"
+            icon="pi pi-check"
+            fluid
+            :loading="isCreating"
+            @click="submitCreate"
+          />
+        </div>
       </template>
     </BaseMobileDialog>
 
@@ -308,14 +317,17 @@ function onSimplifyChanged(value: boolean): void {
         <small class="opacity-70">Ask a group member to share their join code with you.</small>
       </div>
       <template #actions>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          outlined
-          :disabled="isJoining"
-          @click="joinDialogRef?.closeWithoutGuard()"
-        />
-        <Button label="Join" icon="pi pi-sign-in" :loading="isJoining" @click="submitJoin" />
+        <div class="flex gap-2">
+          <Button
+            label="Cancel"
+            severity="secondary"
+            outlined
+            fluid
+            :disabled="isJoining"
+            @click="joinDialogRef?.closeWithoutGuard()"
+          />
+          <Button label="Join" icon="pi pi-sign-in" fluid :loading="isJoining" @click="submitJoin" />
+        </div>
       </template>
     </BaseMobileDialog>
   </div>
