@@ -205,8 +205,8 @@ You 50, You owe Carol 50 (you net zero).
 | SPL-K-8 | Stored **Percent** 50/25/25 and **Shares** 2/1/1 | Editor opens in Percent with 50/25/25 and in Shares with 2/1/1 | ☐ |
 | SPL-K-9 | Notes-only edit of a stored split | The saved shares are byte-for-byte unchanged (no cent drift) | ☐ |
 | SPL-K-10 | Add an expense with only yourself in **Split between** | Row shows an **Only you** Tag; expand shows your single share | ☐ |
-| SPL-K-11 | Rows for a shared expense | Summary shows who paid; a non-participant multi-person row shows **not included**; expanding lists every member's share (including yours) | ☐ |
-| SPL-K-12 | An expense whose only participant is another member | Hidden from the feed by default; a **not included** line never appears on these rows | ☐ |
+| SPL-K-11 | Rows for a shared expense | Summary shows who paid; expanding lists every member's share (including yours) | ☐ |
+| SPL-K-12 | An expense whose only participant is another member | Hidden from the feed by default | ☐ |
 | SPL-K-13 | Flip **All expenses** on | Someone-else-only expenses appear with their **Only <name>** Tag; flip it off to hide them again | ☐ |
 
 ## L. Multi-currency

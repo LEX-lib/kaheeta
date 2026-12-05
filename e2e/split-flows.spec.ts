@@ -562,7 +562,7 @@ test.describe("Split flows", () => {
     expect(body.shares).toEqual([{ user: "u_bob", amount: 7000 }]);
   });
 
-  test("rows show the payer, 'not included', and the Only you tag (SPL-K-11)", async ({ page }) => {
+  test("rows show the payer and the Only you tag (SPL-K-11)", async ({ page }) => {
     await mockSplitsApi(page, {
       expenses: [
         {
@@ -615,7 +615,6 @@ test.describe("Split flows", () => {
     const row = (name: string) => page.locator(".sx-wrap", { hasText: name });
     await expect(row("Solo coffee").getByText("Only you", { exact: true })).toBeVisible();
     await expect(row("Shared lunch").getByText(/Bob paid/)).toBeVisible();
-    await expect(row("Others only").getByText(/not included/)).toBeVisible();
 
     // Expanding shows the per-member breakdown.
     await row("Shared lunch").locator(".sx-main").click();
@@ -705,7 +704,7 @@ test.describe("Split flows", () => {
     await expect(row("Team lunch")).toBeVisible();
     // Someone else's solo expense is hidden; an excluded multi-person one is not.
     await expect(row("Carol only")).toHaveCount(0);
-    await expect(row("Others split").getByText(/not included/)).toBeVisible();
+    await expect(row("Others split")).toBeVisible();
     // A solo expense the viewer paid for affects their balance, so it stays.
     await expect(row("Covered for Carol")).toBeVisible();
     // Settlements between two other members are hidden too.
@@ -716,8 +715,6 @@ test.describe("Split flows", () => {
     await expect(row("Carol only")).toBeVisible();
     await expect(row("Other settlement")).toBeVisible();
     await expect(row("Carol only").getByText("Only Carol", { exact: true })).toBeVisible();
-    // The Only tag replaces the redundant "not included" line.
-    await expect(row("Carol only").getByText(/not included/)).toHaveCount(0);
   });
 
   test("non-owners see the simplified tag and simplified balances (SPL-J-5)", async ({ page }) => {
@@ -815,46 +812,5 @@ test.describe("Split flows", () => {
     const row = page.locator(".sx-wrap", { hasText: "Carol solo" });
     await expect(row).toBeVisible();
     await expect(row.getByText("Only Carol", { exact: true })).toBeVisible();
-  });
-
-  test("expense meta keeps a gap before the 'not included' separator", async ({ page }) => {
-    // Paid by you with two other participants → you have no share, so the row
-    // reads "You paid ₱10.95 · not included".
-    await mockSplitsApi(page, {
-      expenses: [
-        {
-          id: "d1",
-          group: "g1",
-          paid_by: "e2e_user",
-          added_by: "e2e_user",
-          name: "JCO",
-          amount: 1095,
-          currency: "PHP",
-          split_type: "equal",
-          expense_date: "2026-06-01",
-        },
-      ],
-      shares: [
-        { id: "s1", expense: "d1", user: "u_bob", amount: 500 },
-        { id: "s2", expense: "d1", user: "u_carol", amount: 595 },
-      ],
-    });
-
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
-    await page.getByText("Trip", { exact: true }).first().click();
-
-    const meta = page.locator(".sx-meta", { hasText: "not included" });
-    await expect(meta).toBeVisible();
-
-    // The dot is a separate inline span with no whitespace node before it; a
-    // real gap keeps it from sitting flush against the amount.
-    const gap = await meta.evaluate((el) => {
-      const payer = el.querySelector(".sx-meta-payer");
-      const dot = el.querySelector(".sx-meta-dot");
-      if (!payer || !dot) return -1;
-      return +(dot.getBoundingClientRect().left - payer.getBoundingClientRect().right).toFixed(2);
-    });
-    expect(gap).toBeGreaterThanOrEqual(2);
   });
 });
