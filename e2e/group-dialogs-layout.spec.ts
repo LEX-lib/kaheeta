@@ -72,3 +72,38 @@ test.describe("Groups tab — mobile dialog action bars", () => {
     await expectActionBarLayout(bar);
   });
 });
+
+test.describe("Groups tab — desktop dialog action bar", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("footer buttons size to their content instead of squeezing", async ({ page }) => {
+    await openGroups(page);
+    await page.getByRole("button", { name: "New group" }).click();
+    const footer = page.locator(".p-dialog-footer");
+    await expect(footer).toBeVisible();
+
+    const buttons = await footer.evaluate((el) =>
+      Array.from(el.querySelectorAll("button")).map((button) => {
+        const style = getComputedStyle(button);
+        return {
+          label: button.getAttribute("aria-label") ?? "",
+          clientWidth: button.clientWidth,
+          scrollWidth: button.scrollWidth,
+          paddingLeft: parseFloat(style.paddingLeft),
+        };
+      }),
+    );
+    expect(buttons).toHaveLength(2);
+
+    // `fluid` (width: 100%) is the mobile Drawer pattern. In the shrink-to-fit
+    // desktop footer it used to squeeze the icon+label Create button below its
+    // natural width, collapsing the padding and overflowing the content box.
+    for (const button of buttons) {
+      expect(button.scrollWidth, `${button.label} content width`).toBeLessThanOrEqual(
+        button.clientWidth + 1,
+      );
+      expect(button.paddingLeft, `${button.label} padding`).toBeGreaterThanOrEqual(8);
+    }
+  });
+});
