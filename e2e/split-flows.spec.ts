@@ -816,4 +816,45 @@ test.describe("Split flows", () => {
     await expect(row).toBeVisible();
     await expect(row.getByText("Only Carol", { exact: true })).toBeVisible();
   });
+
+  test("expense meta keeps a gap before the 'not included' separator", async ({ page }) => {
+    // Paid by you with two other participants → you have no share, so the row
+    // reads "You paid ₱10.95 · not included".
+    await mockSplitsApi(page, {
+      expenses: [
+        {
+          id: "d1",
+          group: "g1",
+          paid_by: "e2e_user",
+          added_by: "e2e_user",
+          name: "JCO",
+          amount: 1095,
+          currency: "PHP",
+          split_type: "equal",
+          expense_date: "2026-06-01",
+        },
+      ],
+      shares: [
+        { id: "s1", expense: "d1", user: "u_bob", amount: 500 },
+        { id: "s2", expense: "d1", user: "u_carol", amount: 595 },
+      ],
+    });
+
+    await page.goto("/wallet");
+    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.getByText("Trip", { exact: true }).first().click();
+
+    const meta = page.locator(".sx-meta", { hasText: "not included" });
+    await expect(meta).toBeVisible();
+
+    // The dot is a separate inline span with no whitespace node before it; a
+    // real gap keeps it from sitting flush against the amount.
+    const gap = await meta.evaluate((el) => {
+      const payer = el.querySelector(".sx-meta-payer");
+      const dot = el.querySelector(".sx-meta-dot");
+      if (!payer || !dot) return -1;
+      return +(dot.getBoundingClientRect().left - payer.getBoundingClientRect().right).toFixed(2);
+    });
+    expect(gap).toBeGreaterThanOrEqual(2);
+  });
 });

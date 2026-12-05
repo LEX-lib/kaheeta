@@ -268,6 +268,12 @@ function toggleMenu(event: Event): void {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Inline spans have no whitespace node between them (Vue drops it), so the
+ * "· not included" separator needs its own leading gap or it sits flush
+ * against the amount ("₱1,095.00· not included"). */
+.sx-meta-dot {
+  margin-left: 0.3rem;
+}
 .sx-tags {
   display: flex;
   flex-wrap: wrap;
