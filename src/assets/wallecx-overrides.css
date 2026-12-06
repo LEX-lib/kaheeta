@@ -160,6 +160,42 @@
   }
 }
 
+/* Message borders must paint INSIDE the box.
+ *
+ * Aura styles the Message border as `outline: 1px solid`, and an outline paints
+ * outside the border box. GroupDetail's net line ("You're all settled up.") sits
+ * flush with `.groups-layout`, which sets `overflow-x: clip` so the mobile
+ * pane-slide transitions cannot create a horizontal scrollbar — so that clip
+ * shaved the message's 1px left outline off entirely (a visible "cut off"
+ * border). Pulling the outline inside (offset -1px) is visually identical to the
+ * 1px border but cannot be clipped by an ancestor. Scoped to Wallecx so other
+ * apps keep Aura's default outline behaviour. */
+.wallecx-root .p-message {
+  outline-offset: -1px;
+}
+
+/* Mobile gutter: collapse the stacked PrimeVue paddings into one 16px edge.
+ *
+ * The wallet root Card (.p-card-body, Aura body.padding 1.25rem = 20px) and the
+ * Tabs panel wrapper (.p-tabpanels, Aura tabpanel.padding 1.125rem = 18px) both
+ * pad horizontally, so mobile content started 38px in from the screen edge —
+ * before each tab's own cards added another 20px. On a 390px screen that left
+ * only ~314px of content width and read as an oversized side gutter.
+ * On mobile the tab panel supplies no horizontal padding and the card body
+ * carries the single 16px screen gutter. Desktop keeps Aura's two-level
+ * rhythm. Vertical padding is untouched. */
+@media (max-width: 639px) {
+  .wallecx-root > .p-card-body {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .wallecx-root .p-tabpanels {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 /* Phase 34 LT-03/D-34-04: Safe-area padding inside bottom Drawers.
  * Pads .p-drawer-content so the last form field / action button clears the
  * iOS home indicator / Android gesture bar, and so content clears the notch
