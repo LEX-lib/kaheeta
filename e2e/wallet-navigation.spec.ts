@@ -59,6 +59,43 @@ test.describe("Wallet navigation — desktop", () => {
     );
   });
 
+  test("desktop sidebar collapses to an icon rail and persists", async ({
+    page,
+  }) => {
+    await page.goto("/wallet");
+
+    const sidebar = page.locator(".wallet-sidebar");
+    const width = async () =>
+      Math.round((await sidebar.boundingBox())?.width ?? 0);
+
+    await expect(page.getByRole("button", { name: "Collapse wallet navigation" })).toBeVisible();
+    await expect.poll(width).toBe(240);
+
+    await page
+      .getByRole("button", { name: "Collapse wallet navigation" })
+      .click();
+    await expect(page.getByRole("button", { name: "Expand wallet navigation" })).toBeVisible();
+    await expect.poll(width).toBe(72);
+
+    // Labels are visually hidden, but every link keeps its accessible name.
+    await expect(page.locator(".wallet-nav-text").first()).toBeHidden();
+    const expenses = page.getByRole("link", { name: "Expenses", exact: true });
+    await expect(expenses).toBeVisible();
+    await expect(expenses).toHaveAttribute("title", "Expenses");
+
+    // Navigation still works from the rail.
+    await page.getByRole("link", { name: "Groups", exact: true }).click();
+    await expect(page).toHaveURL(/\/wallet\/groups$/);
+
+    // Preference survives a reload.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Expand wallet navigation" })).toBeVisible();
+    await expect.poll(width).toBe(72);
+
+    await page.getByRole("button", { name: "Expand wallet navigation" }).click();
+    await expect.poll(width).toBe(240);
+  });
+
   test("deep link with an action opens the expense dialog and clears the query", async ({
     page,
   }) => {
@@ -96,6 +133,10 @@ test.describe("Wallet navigation — mobile Drawer", () => {
   }) => {
     await page.goto("/wallet");
     await expect(page.locator(".wallet-sidebar")).toBeHidden();
+    // The desktop-only collapse toggle must not appear on mobile.
+    await expect(
+      page.getByRole("button", { name: "Collapse wallet navigation" }),
+    ).toBeHidden();
 
     const hamburger = page.getByRole("button", {
       name: "Open wallet navigation",

@@ -40,6 +40,15 @@ test.describe("Wallet shell — dark mode", () => {
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(cardBg).toBe(NAVY);
+
+    // The collapsed icon rail keeps the same navy surface.
+    await page
+      .getByRole("button", { name: "Collapse wallet navigation" })
+      .click();
+    const collapsedBg = await page
+      .locator(".wallet-sidebar")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(collapsedBg).toBe(NAVY);
   });
 
   test("mobile Drawer is navy, not Aura near-black", async ({ page }) => {

@@ -45,7 +45,7 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 
 - `src/lib/wallet/navigation.ts` is the pure nav model (`WALLET_NAV_SECTIONS`) plus the `?action=…` → route map (`ACTION_ROUTE_MAP`). It must not import the router.
 - Deep links (`/wallet/expenses?action=add-expense`, PWA shortcuts) are decoded once in `WalletLayout` into the `useWalletAction` singleton, then the destination section's `watch(pendingAction, …, { immediate: true })` consumes and clears it. Sections only clear actions they actually handle.
-- `useWalletNav` is the shared Drawer open/close singleton used by both `WalletLayout` and the navbar hamburger.
+- `useWalletNav` is the shared Drawer open/close singleton used by both `WalletLayout` and the navbar hamburger. It also holds the desktop collapse preference (persisted to `kaheeta:sidebar-collapsed`); the sidebar has three states: expanded (240px), collapsed icon rail (72px, labels exposed via `aria-label`/`title`), and the mobile Drawer below 1024px.
 - `src/lib/wallet/overview.ts` builds the Overview summary (month spend, budget left, six-month trend, recent activity) from `wallecx_expenses` + `wallecx_expense_budgets`; it is pure and unit-tested.
 - The sidebar offsets itself with `--kaheeta-navbar-height` (defined in `base.css`); keep that value in sync with `KaheetaNavBar`.
 

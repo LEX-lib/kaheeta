@@ -3,9 +3,13 @@ import { useRoute } from 'vue-router'
 import { WALLET_NAV_SECTIONS } from '@/lib/wallet/navigation'
 
 /**
- * Shared nav list rendered both in the persistent desktop sidebar and inside
- * the mobile Drawer. Emits `navigate` so the Drawer can close itself.
+ * Shared nav list rendered in the persistent desktop sidebar and inside the
+ * mobile Drawer. Emits `navigate` so the Drawer can close itself.
+ *
+ * `collapsed` turns the desktop sidebar into an icon rail: labels are visually
+ * hidden but every link keeps its accessible name (aria-label + title).
  */
+const props = withDefaults(defineProps<{ collapsed?: boolean }>(), { collapsed: false })
 const emit = defineEmits<{ navigate: [] }>()
 
 const route = useRoute()
@@ -16,7 +20,7 @@ function isActive(routeName: string): boolean {
 </script>
 
 <template>
-  <nav class="wallet-nav">
+  <nav class="wallet-nav" :class="{ 'is-collapsed': props.collapsed }">
     <div
       v-for="(section, index) in WALLET_NAV_SECTIONS"
       :key="section.label ?? `top-${index}`"
@@ -31,6 +35,8 @@ function isActive(routeName: string): boolean {
         class="wallet-nav-link"
         :class="{ 'is-active': isActive(item.routeName) }"
         :aria-current="isActive(item.routeName) ? 'page' : undefined"
+        :aria-label="props.collapsed ? item.label : undefined"
+        :title="props.collapsed ? item.label : undefined"
         @click="emit('navigate')"
       >
         <iconify-icon :icon="item.icon" width="20" height="20" aria-hidden="true"></iconify-icon>
@@ -117,5 +123,26 @@ function isActive(routeName: string): boolean {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* --- Collapsed desktop rail --- */
+.wallet-nav.is-collapsed {
+  padding: 0.5rem;
+}
+
+.wallet-nav.is-collapsed .wallet-nav-label,
+.wallet-nav.is-collapsed .wallet-nav-text {
+  display: none;
+}
+
+.wallet-nav.is-collapsed .wallet-nav-link {
+  justify-content: center;
+  padding: 0;
+}
+
+.wallet-nav.is-collapsed .wallet-nav-section + .wallet-nav-section {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-surface-divider);
 }
 </style>

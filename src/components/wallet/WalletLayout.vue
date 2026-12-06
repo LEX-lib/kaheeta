@@ -20,7 +20,8 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const { isStandalone } = useMobileEnv()
-const { isSidebarOpen, closeSidebar } = useWalletNav()
+const { isSidebarOpen, closeSidebar, isSidebarCollapsed, toggleSidebarCollapsed } =
+  useWalletNav()
 const { pendingAction, setPendingAction, clearPendingAction } = useWalletAction()
 
 function isIosSafari(): boolean {
@@ -164,9 +165,34 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="wallet-shell wallecx-root">
-    <aside class="wallet-sidebar" aria-label="Wallet navigation">
-      <WalletNavList />
+  <div class="wallet-shell wallecx-root" :class="{ 'is-collapsed': isSidebarCollapsed }">
+    <aside
+      id="wallet-nav"
+      class="wallet-sidebar"
+      :class="{ 'is-collapsed': isSidebarCollapsed }"
+      aria-label="Wallet navigation"
+    >
+      <div class="wallet-sidebar-header">
+        <button
+          type="button"
+          class="wallet-sidebar-toggle"
+          :aria-label="
+            isSidebarCollapsed ? 'Expand wallet navigation' : 'Collapse wallet navigation'
+          "
+          :title="isSidebarCollapsed ? 'Expand wallet navigation' : 'Collapse wallet navigation'"
+          :aria-expanded="!isSidebarCollapsed"
+          aria-controls="wallet-nav"
+          @click="toggleSidebarCollapsed"
+        >
+          <iconify-icon
+            :icon="isSidebarCollapsed ? 'mdi:menu' : 'mdi:menu-open'"
+            width="20"
+            height="20"
+            aria-hidden="true"
+          ></iconify-icon>
+        </button>
+      </div>
+      <WalletNavList :collapsed="isSidebarCollapsed" />
     </aside>
 
     <div class="wallet-main">
@@ -200,13 +226,55 @@ onMounted(async () => {
 
 <style scoped>
 .wallet-shell {
+  --wallet-sidebar-width: 240px;
   display: flex;
   flex: 1;
   min-height: 0;
 }
 
+.wallet-shell.is-collapsed {
+  --wallet-sidebar-width: 72px;
+}
+
 .wallet-sidebar {
   display: none;
+}
+
+.wallet-sidebar-header {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 0.5rem 0;
+}
+
+.wallet-sidebar.is-collapsed .wallet-sidebar-header {
+  justify-content: center;
+}
+
+.wallet-sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-typo-body);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.wallet-sidebar-toggle:hover {
+  background: var(--color-surface-card-2);
+  color: var(--color-typo-heading);
+}
+
+.wallet-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--color-brand-accent);
+  outline-offset: 2px;
 }
 
 .wallet-main {
@@ -221,17 +289,21 @@ onMounted(async () => {
 @media (min-width: 1024px) {
   .wallet-sidebar {
     display: block;
-    flex: 0 0 240px;
-    width: 240px;
+    flex: 0 0 var(--wallet-sidebar-width);
+    width: var(--wallet-sidebar-width);
     position: sticky;
     top: var(--kaheeta-navbar-height);
     align-self: flex-start;
     max-height: calc(100dvh - var(--kaheeta-navbar-height));
     height: calc(100dvh - var(--kaheeta-navbar-height));
     overflow-y: auto;
+    overflow-x: hidden;
     background: var(--color-surface-card);
     border-right: 1px solid var(--color-surface-divider);
     overscroll-behavior: contain;
+    transition:
+      width 0.18s ease,
+      flex-basis 0.18s ease;
   }
 
   .wallet-main {
