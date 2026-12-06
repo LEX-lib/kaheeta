@@ -26,8 +26,7 @@ async function openSettledGroup(page: Page): Promise<void> {
   await seedAuth(page);
   await stubPocketBase(page);
   await mockSplitsApi(page, {});
-  await page.goto("/wallet");
-  await page.getByRole("tab", { name: /groups/i }).click();
+  await page.goto("/wallet/groups");
   await page.getByText("Trip", { exact: true }).first().click();
   await expect(page.getByText("You're all settled up.")).toBeVisible();
 }

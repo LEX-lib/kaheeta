@@ -58,8 +58,7 @@ async function seedTwoBalances(page: Page): Promise<void> {
 }
 
 async function openSettleUp(page: Page): Promise<void> {
-  await page.goto("/wallet");
-  await page.getByRole("tab", { name: /groups/i }).click();
+  await page.goto("/wallet/groups");
   await page.getByText("Trip", { exact: true }).first().click();
   await page.getByRole("button", { name: "Settle up" }).click();
 }

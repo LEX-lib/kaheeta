@@ -14,8 +14,7 @@ test.describe("Split expense — form validation", () => {
 
   // Open Trip → Add expense, and return the dialog's form + submit locators.
   async function openAddExpense(page: import("@playwright/test").Page) {
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     // GroupDetail's "Add expense" button (opens the form dialog).
     await page.getByRole("button", { name: "Add expense" }).click();

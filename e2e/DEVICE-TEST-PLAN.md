@@ -61,7 +61,7 @@ Legend: ☐ to do · ✅ pass · ❌ fail (file an issue with the ID)
 ## Known gaps / notes for testers
 
 - **SW registers only after /wallet.** The service worker is registered by
-  `useRegisterSW` inside `WallecxApp.vue`, so landing (`/`) and login (`/login`)
+  `useRegisterSW` inside `WalletLayout.vue`, so landing (`/`) and login (`/login`)
   are **not** precached or offline-capable until the user has authenticated and
   opened the wallet at least once. Confirm whether that's acceptable for the
   offline story; if not, registration should move to a global entry point.

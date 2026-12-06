@@ -41,8 +41,7 @@ test.describe("Group detail — net row and toolbar layout", () => {
       ],
       shares: [{ id: "s1", expense: "d1", user: "e2e_user", amount: 1000 }],
     });
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await expect(page.locator(".p-message")).toContainText(/all settled up/i);
     await expect(page.locator(".gd-toolbar")).toBeVisible();

@@ -53,8 +53,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     // Outstanding balance shown.
@@ -109,8 +108,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await page.getByRole("button", { name: "Settle up" }).click();
 
@@ -160,8 +158,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
 
@@ -189,8 +186,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     // Raw view: a balance involving the current user is shown.
@@ -206,8 +202,7 @@ test.describe("Split flows", () => {
   test("Simplify toggle persists across close + reopen (SPL-J-4)", async ({ page }) => {
     await mockSplitsApi(page); // e2e_user owns "Trip"
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     const sw = page.getByRole("switch", { name: "Simplify debts" });
@@ -225,7 +220,6 @@ test.describe("Split flows", () => {
 
     // Reload the page and reopen the same group.
     await page.reload();
-    await page.getByRole("tab", { name: /groups/i }).click();
     await page.getByText("Trip", { exact: true }).first().click();
 
     // Toggle reflects the persisted state, not the stale default.
@@ -235,8 +229,7 @@ test.describe("Split flows", () => {
   test("member names render via the members hook (not the 'Member' placeholder)", async ({ page }) => {
     await mockSplitsApi(page);
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     // Members live in the Add members modal.
     await page.getByRole("button", { name: "Add members" }).click();
@@ -251,8 +244,7 @@ test.describe("Split flows", () => {
   test("notes and payment mode round-trip into the feed", async ({ page }) => {
     const { posted } = await mockSplitsApi(page);
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await page.getByRole("button", { name: "Add expense" }).click();
 
@@ -282,8 +274,7 @@ test.describe("Split flows", () => {
   test("frequent-member chip adds a member without an email (SPL-U-5)", async ({ page }) => {
     await mockSplitsApi(page);
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     await page.getByRole("button", { name: "Add members" }).click();
@@ -298,8 +289,7 @@ test.describe("Split flows", () => {
   test("owner deleting a group closes detail and clears the list (SPL-U-4)", async ({ page }) => {
     await mockSplitsApi(page); // e2e_user owns "Trip"; empty ledger
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     // Owner sees Delete group in the header menu; click it and confirm.
@@ -336,8 +326,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await rowAction(page, page, "Edit expense");
 
@@ -403,8 +392,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     const form = page.locator("#manage-split-expense-form");
@@ -462,8 +450,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await rowAction(page, page, "Edit expense");
     await page.locator("textarea").fill("Receipt attached later");
@@ -505,8 +492,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     // e2e_user is a member, not the adder or the owner: both actions show.
@@ -540,8 +526,7 @@ test.describe("Split flows", () => {
       shares: [{ id: "sh_a", expense: "st1", user: "u_bob", amount: 5000 }],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     await rowAction(page, page, "Edit settlement");
@@ -608,8 +593,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     const row = (name: string) => page.locator(".sx-wrap", { hasText: name });
@@ -696,8 +680,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     const row = (name: string) => page.locator(".sx-wrap", { hasText: name });
@@ -752,8 +735,7 @@ test.describe("Split flows", () => {
       ],
     });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     await expect(page.getByText("simplified", { exact: true })).toBeVisible();
@@ -769,8 +751,7 @@ test.describe("Split flows", () => {
   test("non-owners can open Members but cannot add people (SPL-G-9)", async ({ page }) => {
     await mockSplitsApi(page, { owner: "u_bob" });
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
 
     // Members and the join code are visible to every member.
@@ -791,8 +772,7 @@ test.describe("Split flows", () => {
   test("saving a solo-other expense keeps it visible (SPL-K-14)", async ({ page }) => {
     await mockSplitsApi(page);
 
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     await page.getByRole("button", { name: "Add expense" }).click();
 
