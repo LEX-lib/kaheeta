@@ -4,6 +4,7 @@ import { pb, syncAuthFromCookie } from "@/lib/pocketbase";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior: () => ({ top: 0 }),
   routes: [
     {
       path: "/",
@@ -12,9 +13,56 @@ const router = createRouter({
     },
     {
       path: "/wallet",
-      name: "wallet",
-      component: () => import("@/components/wallecx/WallecxApp.vue"),
+      component: () => import("@/components/wallet/WalletLayout.vue"),
       meta: { requiresAuth: true },
+      children: [
+        {
+          path: "",
+          name: "wallet",
+          component: () => import("@/components/wallet/OverviewView.vue"),
+          meta: { skeleton: "overview" },
+        },
+        {
+          path: "expenses",
+          name: "wallet-expenses",
+          component: () => import("@/components/wallecx/ExpensesTab.vue"),
+          meta: { skeleton: "expense-row" },
+        },
+        {
+          path: "vaccinations",
+          name: "wallet-vaccinations",
+          component: () => import("@/components/wallecx/VaccinationsTab.vue"),
+          meta: { skeleton: "vaccination-card" },
+        },
+        {
+          path: "memberships",
+          name: "wallet-memberships",
+          component: () => import("@/components/wallecx/MembershipsTab.vue"),
+          meta: { skeleton: "membership-card" },
+        },
+        {
+          path: "checklists",
+          name: "wallet-checklists",
+          component: () => import("@/components/wallecx/ChecklistsTab.vue"),
+          meta: { skeleton: "checklist" },
+        },
+        {
+          path: "notes",
+          name: "wallet-notes",
+          component: () => import("@/components/wallecx/NotesTab.vue"),
+          meta: { skeleton: "note-row" },
+        },
+        {
+          path: "groups",
+          name: "wallet-groups",
+          component: () => import("@/components/wallecx/GroupsTab.vue"),
+          meta: { skeleton: "membership-card" },
+        },
+        {
+          path: ":pathMatch(.*)*",
+          redirect: { name: "wallet" },
+        },
+      ],
     },
     {
       path: "/login",

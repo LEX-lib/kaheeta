@@ -4,6 +4,7 @@ import { useToast } from '@/composables/useToast'
 import { pb } from '@/lib/pocketbase'
 import { instrumentedGetFullList } from '@/lib/pocketbase/perfInstrument'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { useWalletAction } from '@/composables/useWalletAction'
 import type { Group } from '@/types/wallecx/splits/types'
 import { createGroup, joinGroup } from '@/lib/pocketbase/splitsApi'
 import { DEFAULT_CURRENCY } from '@/lib/wallecx/splitFormat'
@@ -11,7 +12,7 @@ import BaseMobileDialog from './BaseMobileDialog.vue'
 import WallecxSkeleton from './WallecxSkeleton.vue'
 import GroupDetail from './GroupDetail.vue'
 
-const props = defineProps<{ pendingAction?: string | null }>()
+const { pendingAction, clearPendingAction } = useWalletAction()
 
 const toast = useToast()
 
@@ -78,12 +79,14 @@ watch(
   { deep: true },
 )
 
-// pendingAction parity with the other tabs (immediate:true catches values set pre-registration)
+// Deep-link action from the shared wallet shell. Only consume the action this
+// tab owns.
 watch(
-  () => props.pendingAction,
+  pendingAction,
   (action) => {
     if (action === 'create-group') {
       openCreate()
+      clearPendingAction()
     }
   },
   { immediate: true },

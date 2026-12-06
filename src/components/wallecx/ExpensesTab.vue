@@ -7,6 +7,7 @@ import type { Expenses } from '@/types/wallecx/expenses/types'
 import type { ExpenseBudget } from '@/types/wallecx/expense-budgets/types'
 import { useConfirm } from 'primevue/useconfirm'   // explicit — NOT auto-resolved by PrimeVueResolver
 import { useIsMobile } from '@/composables/useIsMobile'
+import { useWalletAction } from '@/composables/useWalletAction'
 import DragHandle from './DragHandle.vue'
 import WallecxSkeleton from './WallecxSkeleton.vue'
 import dayjs from 'dayjs'
@@ -18,7 +19,7 @@ const toast = useToast()
 
 const ManageExpense = defineAsyncComponent(() => import('./ManageExpense.vue'))
 
-const props = defineProps<{ pendingAction?: string | null }>()
+const { pendingAction, clearPendingAction } = useWalletAction()
 
 const expenses = ref<Expenses[]>([])
 const isLoading = ref(false)
@@ -112,17 +113,22 @@ watch(showManage, (v) => {
   if (!v) manageToken.value = ''
 })
 
-// PWA-09: pendingAction watcher — immediate:true catches values set before this watcher registers (Pitfall 4)
+// Deep-link action from the shared wallet shell (?action=…). Only clear the
+// action this tab actually handled — a section that is not mounted (or does not
+// own the action) must not consume it.
 watch(
-  () => props.pendingAction,
+  pendingAction,
   (action) => {
+    if (!action) return
     if (action === 'add-expense') {
-      openManage(null);
+      openManage(null)
+      clearPendingAction()
     } else if (action === 'open-reports') {
-      activeSubTab.value = 'reports';
+      activeSubTab.value = 'reports'
+      clearPendingAction()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onCreated(record: Expenses) {
@@ -136,7 +142,7 @@ function onUpdated(record: Expenses) {
   }
 }
 
-// Delete uses useConfirm; the confirm dialog itself is mounted at WallecxApp.vue shell level.
+// Delete uses useConfirm; the confirm dialog itself is mounted at WalletLayout.vue shell level.
 function deleteExpense(record: Expenses) {
   confirm.require({
     header: 'Confirm Delete',
@@ -157,7 +163,7 @@ function deleteExpense(record: Expenses) {
   })
 }
 
-// Phase 24 invariant: expose deleteExpense for parent (WallecxApp) inspection / future test hooks.
+// Phase 24 invariant: expose deleteExpense for parent (WalletLayout) inspection / future test hooks.
 defineExpose({ deleteExpense })
 
 async function exportJson(): Promise<void> {
@@ -322,8 +328,8 @@ async function exportJson(): Promise<void> {
 <style scoped>
 /*
  * Sub-tab differentiation — UI-SPEC §Sub-tab shell:
- * Same PrimeVue Tabs component + same Aura active-tab underline as the parent
- * WallecxApp top-level Tabs; perceptual nesting depth comes from tighter
+ * Same PrimeVue Tabs component + same Aura active-tab underline as the wallet
+ * shell's sub-navigation; perceptual nesting depth comes from tighter
  * horizontal padding on the Tab triggers (no icons on sub-tabs; structural cue).
  */
 :deep(.wallecx-sub-tabs .p-tablist .p-tab) {

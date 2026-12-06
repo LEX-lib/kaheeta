@@ -7,10 +7,11 @@ import ProgressRing from "./ProgressRing.vue";
 import WallecxSkeleton from "./WallecxSkeleton.vue";
 import { useToast } from "@/composables/useToast";
 import { useIsMobile } from "@/composables/useIsMobile";
+import { useWalletAction } from "@/composables/useWalletAction";
 
 const ManageChecklist = defineAsyncComponent(() => import("./ManageChecklist.vue"));
 
-const props = defineProps<{ pendingAction?: string | null }>();
+const { pendingAction, clearPendingAction } = useWalletAction();
 
 const {
   checklists,
@@ -178,12 +179,14 @@ async function onDeleteTask(id: string): Promise<void> {
   }
 }
 
-// Deep-link "+ New task" shortcut → open the create dialog.
+// Deep-link action from the shared wallet shell. Only consume the action this
+// tab owns.
 watch(
-  () => props.pendingAction,
+  pendingAction,
   (action) => {
     if (action === "add-checklist") {
       openCreate();
+      clearPendingAction();
     }
   },
   { immediate: true },
