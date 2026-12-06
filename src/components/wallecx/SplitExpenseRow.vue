@@ -36,9 +36,6 @@ const payerName = computed(() =>
     ? 'You'
     : nameForUser(props.expense.paid_by),
 )
-const myShare = computed(
-  () => props.shares.find((s) => s.user === props.currentUserId) ?? null,
-)
 
 // An expense whose split list is exactly one participant. The tag explains the
 // row to its owner; unrelated solo rows are hidden upstream by default.
@@ -139,12 +136,6 @@ function toggleMenu(event: Event): void {
             </span>
             <span v-else class="sx-meta-payer">
               {{ payerName }} paid {{ formatCents(expense.amount, expense.currency) }}
-            </span>
-            <span
-              v-if="!isSettlement && !myShare && shares.length > 0 && !onlyLabel"
-              class="sx-meta-share"
-            >
-              <span class="sx-meta-dot">· </span>not included
             </span>
           </span>
           <span class="sx-tags">
@@ -355,9 +346,6 @@ function toggleMenu(event: Event): void {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
-  }
-  .sx-meta-dot {
-    display: none;
   }
   .sx-amounts {
     font-size: 0.9rem;

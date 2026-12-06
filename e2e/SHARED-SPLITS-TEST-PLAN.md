@@ -157,6 +157,7 @@ Each row: add an expense with the given method, then check the shares persisted 
 | SPL-H-4 | The feed | A `Settlement · settlement` row appears with the amount | ☐ |
 | SPL-H-5 | **Partial** settle: settle less than the full balance | Balance reduces by the settled amount (doesn't disappear) | ☐ |
 | SPL-H-6 | Try to settle **more** than owed | The amount field **auto-clamps** to the owed amount (can't exceed it); the submit-time "more than owed" toast is an unreachable backstop | ☐ |
+| SPL-H-7 | With 2+ balances, tap/click the already-selected balance again (double-tap) | Selection holds; the amount field stays prefilled and **Record settlement** stays enabled — no "all settled up" state | ☐ |
 
 ## I. Delete expense (soft delete)
 
@@ -204,8 +205,8 @@ You 50, You owe Carol 50 (you net zero).
 | SPL-K-8 | Stored **Percent** 50/25/25 and **Shares** 2/1/1 | Editor opens in Percent with 50/25/25 and in Shares with 2/1/1 | ☐ |
 | SPL-K-9 | Notes-only edit of a stored split | The saved shares are byte-for-byte unchanged (no cent drift) | ☐ |
 | SPL-K-10 | Add an expense with only yourself in **Split between** | Row shows an **Only you** Tag; expand shows your single share | ☐ |
-| SPL-K-11 | Rows for a shared expense | Summary shows who paid; a non-participant multi-person row shows **not included**; expanding lists every member's share (including yours) | ☐ |
-| SPL-K-12 | An expense whose only participant is another member | Hidden from the feed by default; a **not included** line never appears on these rows | ☐ |
+| SPL-K-11 | Rows for a shared expense | Summary shows who paid; expanding lists every member's share (including yours) | ☐ |
+| SPL-K-12 | An expense whose only participant is another member | Hidden from the feed by default | ☐ |
 | SPL-K-13 | Flip **All expenses** on | Someone-else-only expenses appear with their **Only <name>** Tag; flip it off to hide them again | ☐ |
 
 ## L. Multi-currency

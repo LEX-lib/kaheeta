@@ -6,6 +6,7 @@ import { instrumentedGetFullList } from '@/lib/pocketbase/perfInstrument'
 import { useIsMobile } from '@/composables/useIsMobile'
 import type { Group } from '@/types/wallecx/splits/types'
 import { createGroup, joinGroup } from '@/lib/pocketbase/splitsApi'
+import { DEFAULT_CURRENCY } from '@/lib/wallecx/splitFormat'
 import BaseMobileDialog from './BaseMobileDialog.vue'
 import WallecxSkeleton from './WallecxSkeleton.vue'
 import GroupDetail from './GroupDetail.vue'
@@ -35,9 +36,11 @@ const selectedGroup = computed<Group | null>(
 // --- Create group dialog ---
 const showCreate = ref(false)
 const createName = ref('')
-const createCurrency = ref('USD')
+const createCurrency = ref(DEFAULT_CURRENCY)
 const isCreating = ref(false)
-const createDirty = computed(() => createName.value.trim() !== '' || createCurrency.value !== 'USD')
+const createDirty = computed(
+  () => createName.value.trim() !== '' || createCurrency.value !== DEFAULT_CURRENCY,
+)
 const createDialogRef = ref<InstanceType<typeof BaseMobileDialog> | null>(null)
 
 // --- Join group dialog ---
@@ -88,7 +91,7 @@ watch(
 
 function openCreate(): void {
   createName.value = ''
-  createCurrency.value = 'USD'
+  createCurrency.value = DEFAULT_CURRENCY
   showCreate.value = true
 }
 
@@ -107,7 +110,7 @@ async function submitCreate(): Promise<void> {
   try {
     const created = await createGroup({
       name,
-      defaultCurrency: createCurrency.value.trim() || 'USD',
+      defaultCurrency: createCurrency.value.trim() || DEFAULT_CURRENCY,
     })
     createDialogRef.value?.closeWithoutGuard()
     await loadGroups()
@@ -279,18 +282,31 @@ function onSimplifyChanged(value: boolean): void {
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-sm font-medium" for="group-currency">Default currency</label>
-          <InputText id="group-currency" v-model="createCurrency" placeholder="USD" />
+          <InputText
+            id="group-currency"
+            v-model="createCurrency"
+            :placeholder="DEFAULT_CURRENCY"
+          />
         </div>
       </div>
       <template #actions>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          outlined
-          :disabled="isCreating"
-          @click="createDialogRef?.closeWithoutGuard()"
-        />
-        <Button label="Create" icon="pi pi-check" :loading="isCreating" @click="submitCreate" />
+        <div class="flex gap-2">
+          <Button
+            label="Cancel"
+            severity="secondary"
+            outlined
+            fluid
+            :disabled="isCreating"
+            @click="createDialogRef?.closeWithoutGuard()"
+          />
+          <Button
+            label="Create"
+            icon="pi pi-check"
+            fluid
+            :loading="isCreating"
+            @click="submitCreate"
+          />
+        </div>
       </template>
     </BaseMobileDialog>
 
@@ -308,14 +324,17 @@ function onSimplifyChanged(value: boolean): void {
         <small class="opacity-70">Ask a group member to share their join code with you.</small>
       </div>
       <template #actions>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          outlined
-          :disabled="isJoining"
-          @click="joinDialogRef?.closeWithoutGuard()"
-        />
-        <Button label="Join" icon="pi pi-sign-in" :loading="isJoining" @click="submitJoin" />
+        <div class="flex gap-2">
+          <Button
+            label="Cancel"
+            severity="secondary"
+            outlined
+            fluid
+            :disabled="isJoining"
+            @click="joinDialogRef?.closeWithoutGuard()"
+          />
+          <Button label="Join" icon="pi pi-sign-in" fluid :loading="isJoining" @click="submitJoin" />
+        </div>
       </template>
     </BaseMobileDialog>
   </div>

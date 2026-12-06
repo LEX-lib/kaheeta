@@ -73,6 +73,72 @@ test.describe("Split flows", () => {
     await expect(net.getByText(/all settled up/i)).toBeVisible();
   });
 
+  test("re-selecting the current balance keeps the settle form (SPL-H-7)", async ({ page }) => {
+    // Two counterparties → the dialog renders its balance picker, with the
+    // first entry pre-selected on open.
+    const api = await mockSplitsApi(page, {
+      expenses: [
+        {
+          id: "d1",
+          group: "g1",
+          paid_by: "u_bob",
+          added_by: "u_bob",
+          name: "Dinner",
+          amount: 10000,
+          currency: "PHP",
+          split_type: "equal",
+          expense_date: "2026-06-01",
+        },
+        {
+          id: "d2",
+          group: "g1",
+          paid_by: "u_carol",
+          added_by: "u_carol",
+          name: "Tickets",
+          amount: 6000,
+          currency: "PHP",
+          split_type: "equal",
+          expense_date: "2026-06-02",
+        },
+      ],
+      shares: [
+        { id: "sh_a", expense: "d1", user: "e2e_user", amount: 5000 },
+        { id: "sh_b", expense: "d1", user: "u_bob", amount: 5000 },
+        { id: "sh_c", expense: "d2", user: "e2e_user", amount: 3000 },
+        { id: "sh_d", expense: "d2", user: "u_carol", amount: 3000 },
+      ],
+    });
+
+    await page.goto("/wallet");
+    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.getByText("Trip", { exact: true }).first().click();
+    await page.getByRole("button", { name: "Settle up" }).click();
+
+    const bobRadio = page.getByRole("radio", { name: /You owe Bob/ });
+    const carolRadio = page.getByRole("radio", { name: /You owe Carol/ });
+    await expect(bobRadio).toBeChecked();
+    await expect(carolRadio).not.toBeChecked();
+
+    // The first balance is pre-selected on open. Re-clicking it (single click or
+    // a double-tap/double-click) must be a no-op: the old Listbox cleared the
+    // selection on re-click, which collapsed the form into a bogus "You're all
+    // settled up." message.
+    await bobRadio.click();
+    await bobRadio.dblclick();
+
+    // Enter on a focused radio must not implicitly submit (and record) the
+    // settlement — the old Listbox consumed Enter, Chromium does not.
+    await bobRadio.focus();
+    await page.keyboard.press("Enter");
+    expect(api.posted).toHaveLength(0);
+
+    await expect(page.getByText(/all settled up/i)).toHaveCount(0);
+    await expect(bobRadio).toBeChecked();
+    await expect(carolRadio).not.toBeChecked();
+    await expect(page.locator("#settle-up-form").getByRole("spinbutton")).toHaveValue(/50\.00/);
+    await expect(page.locator('button[form="settle-up-form"]')).toBeEnabled();
+  });
+
   test("editing an expense updates the feed (Section K)", async ({ page }) => {
     await mockSplitsApi(page, {
       expenses: [
@@ -496,7 +562,7 @@ test.describe("Split flows", () => {
     expect(body.shares).toEqual([{ user: "u_bob", amount: 7000 }]);
   });
 
-  test("rows show the payer, 'not included', and the Only you tag (SPL-K-11)", async ({ page }) => {
+  test("rows show the payer and the Only you tag (SPL-K-11)", async ({ page }) => {
     await mockSplitsApi(page, {
       expenses: [
         {
@@ -549,7 +615,6 @@ test.describe("Split flows", () => {
     const row = (name: string) => page.locator(".sx-wrap", { hasText: name });
     await expect(row("Solo coffee").getByText("Only you", { exact: true })).toBeVisible();
     await expect(row("Shared lunch").getByText(/Bob paid/)).toBeVisible();
-    await expect(row("Others only").getByText(/not included/)).toBeVisible();
 
     // Expanding shows the per-member breakdown.
     await row("Shared lunch").locator(".sx-main").click();
@@ -639,7 +704,7 @@ test.describe("Split flows", () => {
     await expect(row("Team lunch")).toBeVisible();
     // Someone else's solo expense is hidden; an excluded multi-person one is not.
     await expect(row("Carol only")).toHaveCount(0);
-    await expect(row("Others split").getByText(/not included/)).toBeVisible();
+    await expect(row("Others split")).toBeVisible();
     // A solo expense the viewer paid for affects their balance, so it stays.
     await expect(row("Covered for Carol")).toBeVisible();
     // Settlements between two other members are hidden too.
@@ -650,8 +715,6 @@ test.describe("Split flows", () => {
     await expect(row("Carol only")).toBeVisible();
     await expect(row("Other settlement")).toBeVisible();
     await expect(row("Carol only").getByText("Only Carol", { exact: true })).toBeVisible();
-    // The Only tag replaces the redundant "not included" line.
-    await expect(row("Carol only").getByText(/not included/)).toHaveCount(0);
   });
 
   test("non-owners see the simplified tag and simplified balances (SPL-J-5)", async ({ page }) => {

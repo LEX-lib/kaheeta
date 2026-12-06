@@ -27,7 +27,7 @@ routerAdd(
     if (!name) {
       throw new BadRequestError("Group name is required.");
     }
-    const defaultCurrency = (body.default_currency || "USD").trim();
+    const defaultCurrency = (body.default_currency || "PHP").trim();
 
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     const publicId = $security.randomStringWithAlphabet
@@ -103,7 +103,7 @@ routerAdd(
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new BadRequestError("Amount must be a positive integer (minor units).");
     }
-    const currency = (body.currency || "USD").trim();
+    const currency = (body.currency || "PHP").trim();
     const splitType = (body.split_type || "equal").trim();
     const expenseDate = (body.expense_date || "").trim();
     const paidBy = (body.paid_by || "").trim();
@@ -333,7 +333,7 @@ routerAdd(
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new BadRequestError("Amount must be a positive integer (minor units).");
     }
-    const currency = (body.currency || expense.get("currency") || "USD").trim();
+    const currency = (body.currency || expense.get("currency") || "PHP").trim();
     const storedSplitType = expense.get("split_type");
     let splitType = (body.split_type || storedSplitType || "equal").trim();
     // A settlement stays a settlement: editing its amount/date/parties must not

@@ -923,7 +923,7 @@ async function doDeleteGroup(): Promise<void> {
 }
 .gd-net-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
@@ -970,6 +970,14 @@ async function doDeleteGroup(): Promise<void> {
 .gd-toolbar {
   padding: 0.35rem 0.5rem;
 }
+/* The toolbar renders start/center/end slot wrappers even when unused. With the
+ * start slot forced to 100% width, the empty center/end divs wrap onto a second
+ * flex line and the toolbar's 8px gap reserves space for it — reading as extra
+ * padding below the buttons. Drop the wrappers we never fill. */
+.gd-toolbar :deep(.p-toolbar-center:empty),
+.gd-toolbar :deep(.p-toolbar-end:empty) {
+  display: none;
+}
 /* The toolbar has no end slot anymore, so let the actions fill the card;
  * otherwise PrimeVue's start slot shrink-wraps the grid and leaves a blank
  * column on wider phones. */
@@ -988,7 +996,6 @@ async function doDeleteGroup(): Promise<void> {
   gap: 0.35rem;
   color: var(--color-typo-body);
   flex-shrink: 0;
-  padding-top: 0.1rem;
 }
 .gd-simplify :deep(.p-toggleswitch) {
   transform: scale(0.9);

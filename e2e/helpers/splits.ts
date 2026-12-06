@@ -197,7 +197,7 @@ export async function mockSplitsApi(
       // A stored settlement stays a settlement, even if the body omits it.
       ex.name = body.name ?? ex.name;
       ex.amount = body.amount ?? ex.amount;
-      ex.currency = body.currency ?? ex.currency ?? "USD";
+      ex.currency = body.currency ?? ex.currency ?? "PHP";
       ex.split_type = effectiveType;
       ex.expense_date = body.expense_date ?? ex.expense_date;
       ex.paid_by = body.paid_by ?? ex.paid_by;

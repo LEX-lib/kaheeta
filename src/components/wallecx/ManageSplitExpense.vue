@@ -5,7 +5,7 @@ import { pb } from '@/lib/pocketbase'
 import { useToast } from '@/composables/useToast'
 import { useMobileEnv } from '@/composables/useMobileEnv'
 import { equalSplit, weightedSplit, percentagesFromShares, shareCountsFromShares } from '@/lib/wallecx/splitMath'
-import { formatCents, COMMON_CURRENCIES } from '@/lib/wallecx/splitFormat'
+import { formatCents, COMMON_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/wallecx/splitFormat'
 import { compressToWebP } from '@/lib/wallecx/compressToWebP'
 import { PAYMENT_MODES } from '@/lib/wallecx/expenseSchema'
 import { createSplitExpense, updateSplitExpense } from '@/lib/pocketbase/splitsApi'
@@ -47,7 +47,7 @@ const isSaving = ref(false)
 const currentUserId = computed(() => pb.authStore.record?.id ?? '')
 // Per-expense currency (editable). Defaults to the group's currency; the Select
 // is editable so any ISO code can be typed.
-const currency = ref('USD')
+const currency = ref(DEFAULT_CURRENCY)
 const currencyOptions = COMMON_CURRENCIES.map((c) => ({ label: c, value: c }))
 
 type FormSplitType = Extract<SplitType, 'equal' | 'exact' | 'percentage' | 'share'>
@@ -319,7 +319,7 @@ watch(visible, (isOpen) => {
     amount.value = ex.amount / 100
     expenseDate.value = ex.expense_date ? new Date(ex.expense_date) : new Date()
     paidBy.value = ex.paid_by
-    currency.value = ex.currency || props.group.default_currency || 'USD'
+    currency.value = ex.currency || props.group.default_currency || DEFAULT_CURRENCY
     splitType.value = formSplitTypeFromStored(ex.split_type)
     notes.value = ex.notes ?? ''
     paymentMode.value = ex.payment_mode ?? ''
@@ -355,7 +355,7 @@ watch(visible, (isOpen) => {
   amount.value = null
   expenseDate.value = new Date()
   paidBy.value = currentUserId.value || props.members[0]?.user || ''
-  currency.value = props.group.default_currency || 'USD'
+  currency.value = props.group.default_currency || DEFAULT_CURRENCY
   splitType.value = 'equal'
   notes.value = ''
   paymentMode.value = ''

@@ -20,6 +20,17 @@
   overflow-y: auto;
 }
 
+/* `fluid` buttons are the mobile action-bar pattern: full-width Cancel/Save in
+ * the bottom Drawer. The desktop Dialog footer instead lays actions out
+ * shrink-to-fit and right-aligned, where `width: 100%` squeezed icon+label
+ * buttons below their natural width: the padding collapsed to ~5px and the
+ * content overflowed the padding box (scrollWidth > clientWidth), so e.g. the
+ * Create button looked cramped next to Cancel. Let footer buttons size to
+ * their content; the mobile Drawer rule is unaffected. */
+.p-dialog-footer .p-button-fluid {
+  width: auto;
+}
+
 /* Phase 17 D-01, D-02: bottom-anchored Drawer height (mobile bottom sheets).
  *
  * PrimeVue's base style sets `.p-drawer-bottom .p-drawer { height: 10rem }`,
