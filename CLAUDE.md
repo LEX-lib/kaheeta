@@ -28,8 +28,26 @@ Requires `VITE_API_BASE_URL` in `.env*` (points at the PocketBase backend). `loc
 This is **not** a single product. It's the **delveen** brand site fronting the **Kaheeta** app, sharing one Vue Router instance (`src/router/index.ts`):
 
 - `/` → `landing/LandingPage.vue` — public delveen marketing page (dark navy theme baked into scoped CSS). Login entry points here route to `/login?redirect=/wallet`.
-- `/wallet` → `wallecx/WallecxApp.vue` — the actual Kaheeta app, `meta.requiresAuth`. The `beforeEach` guard bounces unauthenticated users to `/login`.
+- `/wallet` → `wallet/WalletLayout.vue` — the Kaheeta app shell, `meta.requiresAuth`. It renders a nested, route-driven section tree:
+  - `/wallet` (`wallet`) → `wallet/OverviewView.vue`
+  - `/wallet/expenses` (`wallet-expenses`) → `wallecx/ExpensesTab.vue`
+  - `/wallet/vaccinations` (`wallet-vaccinations`) → `wallecx/VaccinationsTab.vue`
+  - `/wallet/memberships` (`wallet-memberships`) → `wallecx/MembershipsTab.vue`
+  - `/wallet/checklists` (`wallet-checklists`) → `wallecx/ChecklistsTab.vue`
+  - `/wallet/notes` (`wallet-notes`) → `wallecx/NotesTab.vue`
+  - `/wallet/groups` (`wallet-groups`) → `wallecx/GroupsTab.vue`
+  - Any other `/wallet/*` child redirects to `/wallet`.
 - `/login` → `Login.vue`. On success, redirects to `?redirect=` or defaults to `/wallet`.
+
+## Wallet shell and navigation
+
+`WalletLayout.vue` owns everything the old `WallecxApp.vue` `<Tabs>` shell used to: the persistent desktop sidebar (`min-width: 1024px`), the mobile `Drawer`, the `Suspense` fallback keyed by `route.meta.skeleton`, the SW update prompt / storage-persistence logic, `PwaInstallBanner`, and `ConfirmDialog`. Feature sections remain in `src/components/wallecx/`.
+
+- `src/lib/wallet/navigation.ts` is the pure nav model (`WALLET_NAV_SECTIONS`) plus the `?action=…` → route map (`ACTION_ROUTE_MAP`). It must not import the router.
+- Deep links (`/wallet/expenses?action=add-expense`, PWA shortcuts) are decoded once in `WalletLayout` into the `useWalletAction` singleton, then the destination section's `watch(pendingAction, …, { immediate: true })` consumes and clears it. Sections only clear actions they actually handle.
+- `useWalletNav` is the shared Drawer open/close singleton used by both `WalletLayout` and the navbar hamburger.
+- `src/lib/wallet/overview.ts` builds the Overview summary (month spend, budget left, six-month trend, recent activity) from `wallecx_expenses` + `wallecx_expense_budgets`; it is pure and unit-tested.
+- The sidebar offsets itself with `--kaheeta-navbar-height` (defined in `base.css`); keep that value in sync with `KaheetaNavBar`.
 
 `App.vue` renders one shared navbar — `KaheetaNavBar` — across **all** routes inside a flex-column shell (`<div class="flex min-h-screen flex-col">` → navbar + `<main class="flex flex-1 flex-col">`). The theme toggle is always visible in the navbar (every auth state). The rest adapts via `useProfileMenu`: logged-out shows a "Log in" CTA; logged-in shows the profile menu (My Wallet / Log out). `App.vue` passes `:show-login="route.name !== 'login'"` so the login page doesn't show a redundant "Log in" button.
 
@@ -38,7 +56,7 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 This app was extracted and rebranded from a feature called "Wallecx". The string `wallecx` survives in several roles, and they are **not** interchangeable:
 
 - **`wallecx_*` = PocketBase collection names** (`wallecx_vaccinations`, `wallecx_memberships`, `wallecx_expenses`, `wallecx_expense_categories`, `wallecx_expense_budgets`). These are real tables on a **shared backend** — **never rename them** or data access breaks.
-- **`.wallecx-*` CSS classes and `WallecxApp`/`WallecxSkeleton`/`WallecxToolbar` filenames** are internal and intentionally left un-rebranded. Don't churn them.
+- **`.wallecx-*` CSS classes and `WallecxSkeleton`/`WallecxToolbar` filenames** are internal and intentionally left un-rebranded. Don't churn them.
 - **`kaheeta:*` localStorage keys** (`kaheeta:theme`, `kaheeta:view-mode`, etc.) and all user-facing display text are the rebranded surface. New keys should use the `kaheeta:` prefix.
 
 The backend is shared with the origin project (default `VITE_API_BASE_URL=https://api.delveen.cc`); its CORS is wildcard, so no origin allowlisting is needed.
@@ -59,5 +77,5 @@ Per-feature types live in `src/types/wallecx/<feature>/types.d.ts`; feature help
 - **`<iconify-icon>` is a registered custom element** (`isCustomElement` in `vite.config.ts`). Icons are `<iconify-icon icon="mdi:...">`, fetched at runtime from the Iconify API.
 - **Dark mode** is the `.my-app-dark` class on `<html>`, toggled by `composables/useTheme.ts` and persisted to `kaheeta:theme`. An inline script in `index.html` applies it pre-hydration to prevent a flash — keep that script's key in sync with `useTheme`. The PrimeVue Aura preset (navy `#002244` / amber `#E89820`) is customized in `main.ts`.
 - **Mobile-first dialogs:** `composables/useMobileEnv` / `useIsMobile` drive layout. `BaseMobileDialog.vue` renders as a bottom `Drawer` on mobile and a `Dialog` on desktop; `assets/wallecx-overrides.css` handles safe-area insets, 44px touch targets, and iOS auto-zoom prevention.
-- **PWA:** `vite-plugin-pwa` with `registerType: 'prompt'` (deliberately never `autoUpdate` — CRUD forms hold unsaved state). The service worker is disabled in dev. `WallecxApp.vue`'s `onMounted` handles iOS 7-day localStorage eviction (re-checks `pb.authStore.isValid`, calls `navigator.storage.persist()`).
+- **PWA:** `vite-plugin-pwa` with `registerType: 'prompt'` (deliberately never `autoUpdate` — CRUD forms hold unsaved state). The service worker is disabled in dev. `WalletLayout.vue`'s `onMounted` handles iOS 7-day localStorage eviction (re-checks `pb.authStore.isValid`, calls `navigator.storage.persist()`). Manifest `start_url` and all five shortcuts point into `/wallet`.
 - TypeScript runs with `noUncheckedIndexedAccess` (stricter than the source project) — indexed access is `T | undefined`.
