@@ -9,6 +9,7 @@ import { useWalletAction } from '@/composables/useWalletAction'
 import {
   accountBalance,
   assetTotalByCurrency,
+  isAccountReferenced,
   liabilityTotalByCurrency,
   netWorthByCurrency,
 } from '@/lib/finance/accounts'
@@ -115,7 +116,8 @@ async function loadTransactions(): Promise<void> {
 
   try {
     transactions.value = await instrumentedGetFullList<FinanceTransaction>('kaheeta_transactions', {
-      filter: pb.filter('deleted_at = ""'),
+      // Include soft-deleted rows: balances ignore them, but the delete guard
+      // must see them because PocketBase refuses to delete a referenced relation.
       sort: '-transaction_date,-created',
       requestKey: 'accounts-transactions',
     })
@@ -150,13 +152,11 @@ function onUpdated(record: FinanceAccount): void {
   )
 }
 
-// Archive/restore stays the default. Delete is only offered once we can prove
-// no ledger row references the account (as the source or the transfer target).
-function isAccountReferenced(accountId: string): boolean {
-  return transactions.value.some(
-    (tx) =>
-      !tx.deleted_at && (tx.account === accountId || tx.transfer_account === accountId),
-  )
+// Archive/restore stays the default. Delete is only offered once no ledger row
+// references the account (including soft-deleted rows — PocketBase refuses to
+// delete a referenced relation).
+function hasReferences(accountId: string): boolean {
+  return isAccountReferenced(accountId, transactions.value)
 }
 
 function deleteAccount(account: FinanceAccount): void {
@@ -170,7 +170,7 @@ function deleteAccount(account: FinanceAccount): void {
     return
   }
 
-  if (isAccountReferenced(account.id)) {
+  if (hasReferences(account.id)) {
     toast.warning(
       `"${account.name}" has transactions. Archive it instead so your history stays intact.`,
     )
@@ -378,7 +378,7 @@ onMounted(() => {
       v-model:visible="showManage"
       v-model:record="manageRecord"
       :next-sort-order="nextSortOrder"
-      :has-transactions="manageRecord ? isAccountReferenced(manageRecord.id) : false"
+      :has-transactions="manageRecord ? hasReferences(manageRecord.id) : false"
       @created="onCreated"
       @updated="onUpdated"
     />
