@@ -1,0 +1,43 @@
+{
+  "capturedAt": "2026-12-07T05:20:38.909Z",
+  "captureNote": "Context collections were exported immediately after the kaheeta_accounts create; no existing collection was modified. The authoritative pre-change artifact is the kaheeta-phase-2-pre.zip backup.",
+  "purpose": "Pre-change context snapshot before creating kaheeta_accounts (Phase 2). No existing collection was modified.",
+  "collections": {
+    "users": {
+      "id": "_pb_users_auth_",
+      "name": "users",
+      "type": "auth",
+      "listRule": "id = @request.auth.id || @request.auth.is_admin = true",
+      "viewRule": "id = @request.auth.id || @request.auth.is_admin = true",
+      "createRule": "@request.auth.is_admin = true",
+      "updateRule": "id = @request.auth.id",
+      "deleteRule": "id = @request.auth.id",
+      "fields": [
+        "id",
+        "password",
+        "tokenKey",
+        "email",
+        "emailVisibility",
+        "verified",
+        "name",
+        "avatar",
+        "is_admin",
+        "created",
+        "updated"
+      ]
+    },
+    "kaheeta_user_settings": {
+      "id": "pbc_1210438096",
+      "name": "kaheeta_user_settings",
+      "type": "base",
+      "listRule": "user = @request.auth.id",
+      "viewRule": "user = @request.auth.id",
+      "createRule": "user = @request.auth.id",
+      "updateRule": "user = @request.auth.id",
+      "deleteRule": null,
+      "fields": ["id", "user", "note_encryption_salt", "created", "updated"],
+      "indexes": []
+    }
+  },
+  "note": "Field lists are name-only context; full configs live in the PocketBase backup `kaheeta-phase-2-pre.zip`."
+}

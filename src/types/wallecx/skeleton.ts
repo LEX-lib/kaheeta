@@ -8,3 +8,4 @@ export type SkeletonVariant =
   | 'checklist'
   | 'note-row'
   | 'overview'
+  | 'accounts'

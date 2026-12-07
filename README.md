@@ -28,7 +28,7 @@ npm run lint         # Lint and format fixes
 This is **two apps in one SPA**, sharing a Vue Router instance:
 
 - **`/`** — Delveen landing page (public marketing)
-- **`/wallet`** — Kaheeta wallet app (requires authentication). Route-driven sections: Overview (`/wallet`), Expenses, Vaccinations, Membership Cards, Checklists, Notes, and Groups.
+- **`/wallet`** — Kaheeta wallet app (requires authentication). Route-driven sections: Overview (`/wallet`), Accounts, Expenses, Vaccinations, Membership Cards, Checklists, Notes, and Groups.
 - **`/login`** — Login page
 
 See `CLAUDE.md` for full architecture details, PocketBase data layer conventions, and styling guidelines.

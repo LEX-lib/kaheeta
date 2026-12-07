@@ -6,22 +6,44 @@ import { pb } from '@/lib/pocketbase'
 import { instrumentedGetFullList } from '@/lib/pocketbase/perfInstrument'
 import { useAuthStore } from '@/stores/auth'
 import { formatCurrency } from '@/lib/wallecx/currency'
+import { formatMinorUnits } from '@/lib/finance/money'
+import {
+  accountBalance,
+  assetTotalByCurrency,
+  liabilityTotalByCurrency,
+  netWorthByCurrency,
+} from '@/lib/finance/accounts'
 import { buildOverview, type OverviewSummary } from '@/lib/wallet/overview'
+import { ACCOUNT_TYPE_ICONS, ACCOUNT_TYPE_LABELS } from '@/lib/finance/accountSchema'
+import { useGroupBalances } from '@/composables/useGroupBalances'
 import type { Expenses } from '@/types/wallecx/expenses/types'
 import type { ExpenseBudget } from '@/types/wallecx/expense-budgets/types'
+import type { FinanceAccount } from '@/types/finance/accounts/types'
 import WallecxSkeleton from '@/components/wallecx/WallecxSkeleton.vue'
 import OverviewStatCard from './OverviewStatCard.vue'
 import SpendTrendChart from './SpendTrendChart.vue'
 import RecentActivityList from './RecentActivityList.vue'
 import QuickActions from './QuickActions.vue'
+import NetWorthCard from './NetWorthCard.vue'
+import AccountsStrip from './AccountsStrip.vue'
+import GroupBalancesCard from './GroupBalancesCard.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
+
+const PRIMARY_CURRENCY = 'PHP'
+const ACCOUNT_STRIP_LIMIT = 4
 
 const expenses = ref<Expenses[]>([])
 const budgets = ref<ExpenseBudget[]>([])
 const isLoading = ref(true)
 const error = ref<string | null>(null)
+
+// Accounts load independently of the expense/budget summary so a failure in
+// one never blanks the other section.
+const accounts = ref<FinanceAccount[]>([])
+const accountsLoading = ref(true)
+const accountsError = ref<string | null>(null)
 
 const summary = computed<OverviewSummary>(() => buildOverview(expenses.value, budgets.value))
 
@@ -57,6 +79,120 @@ const budgetHelper = computed(() => {
   return `of ${formatCurrency(budget.value.total)} budget`
 })
 
+// --- Accounts & net worth -------------------------------------------------
+
+const activeAccounts = computed(() => accounts.value.filter((account) => !account.archived))
+const hasAccounts = computed(() => activeAccounts.value.length > 0)
+
+const netWorthTotals = computed(() => netWorthByCurrency(accounts.value))
+const assetTotals = computed(() => assetTotalByCurrency(accounts.value))
+const liabilityTotals = computed(() => liabilityTotalByCurrency(accounts.value))
+
+const primaryNetWorthMinor = computed(() => netWorthTotals.value[PRIMARY_CURRENCY] ?? 0)
+const primaryNetWorth = computed(() =>
+  formatMinorUnits(primaryNetWorthMinor.value, PRIMARY_CURRENCY),
+)
+const primaryAssets = computed(() =>
+  formatMinorUnits(assetTotals.value[PRIMARY_CURRENCY] ?? 0, PRIMARY_CURRENCY),
+)
+const primaryLiabilities = computed(() =>
+  formatMinorUnits(liabilityTotals.value[PRIMARY_CURRENCY] ?? 0, PRIMARY_CURRENCY),
+)
+
+const otherCurrencySummaries = computed(() =>
+  Object.keys(netWorthTotals.value)
+    .filter((currency) => currency !== PRIMARY_CURRENCY)
+    .sort((a, b) => a.localeCompare(b))
+    .map((currency) => {
+      const net = netWorthTotals.value[currency] ?? 0
+      return {
+        currency,
+        netWorth: formatMinorUnits(net, currency),
+        assets: formatMinorUnits(assetTotals.value[currency] ?? 0, currency),
+        liabilities: formatMinorUnits(liabilityTotals.value[currency] ?? 0, currency),
+        isNegative: net < 0,
+      }
+    }),
+)
+
+const accountStripItems = computed(() =>
+  activeAccounts.value.slice(0, ACCOUNT_STRIP_LIMIT).map((account) => {
+    const balance = accountBalance(account)
+    const isCredit = account.type === 'credit'
+    const currency = account.currency || PRIMARY_CURRENCY
+    return {
+      id: account.id,
+      name: account.name,
+      typeLabel: ACCOUNT_TYPE_LABELS[account.type] ?? 'Account',
+      balance: isCredit
+        ? balance > 0
+          ? `In credit ${formatMinorUnits(balance, currency)}`
+          : `Owed ${formatMinorUnits(Math.abs(balance), currency)}`
+        : formatMinorUnits(balance, currency),
+      isNegative: !isCredit && balance < 0,
+      icon: account.icon || ACCOUNT_TYPE_ICONS[account.type] || 'mdi:wallet-outline',
+      color: account.color || '',
+    }
+  }),
+)
+
+const hasMoreAccounts = computed(() => activeAccounts.value.length > ACCOUNT_STRIP_LIMIT)
+
+// --- Group balances -------------------------------------------------------
+
+const {
+  isLoading: groupBalancesLoading,
+  error: groupBalancesError,
+  totals: groupBalanceTotals,
+  reload: reloadGroupBalances,
+} = useGroupBalances()
+
+const groupBalanceCodes = computed(() => {
+  const codes = Object.keys(groupBalanceTotals.value.byCurrency)
+  return codes.sort((a, b) => {
+    if (a === PRIMARY_CURRENCY) return -1
+    if (b === PRIMARY_CURRENCY) return 1
+    return a.localeCompare(b)
+  })
+})
+
+function groupBalanceLine(currency: string) {
+  const totals = groupBalanceTotals.value.byCurrency[currency]
+  const net = totals?.net ?? 0
+  const owedToYou = totals?.owedToYou ?? 0
+  const youOwe = totals?.youOwe ?? 0
+  return {
+    currency,
+    owedToYou: formatMinorUnits(owedToYou, currency),
+    youOwe: formatMinorUnits(youOwe, currency),
+    net: formatMinorUnits(net, currency),
+    isNegative: net < 0,
+    hasOwedToYou: owedToYou > 0,
+    hasYouOwe: youOwe > 0,
+  }
+}
+
+const primaryGroupBalance = computed(() =>
+  groupBalanceTotals.value.byCurrency[PRIMARY_CURRENCY] !== undefined
+    ? groupBalanceLine(PRIMARY_CURRENCY)
+    : null,
+)
+
+const otherGroupBalances = computed(() =>
+  groupBalanceCodes.value
+    .filter((currency) => currency !== PRIMARY_CURRENCY)
+    .map(groupBalanceLine),
+)
+
+const showGroupBalances = computed(
+  () =>
+    groupBalancesLoading.value ||
+    groupBalancesError.value !== null ||
+    groupBalanceCodes.value.length > 0,
+)
+
+// --- Data loading ---------------------------------------------------------
+
 async function load(): Promise<void> {
   isLoading.value = true
   error.value = null
@@ -83,6 +219,24 @@ async function load(): Promise<void> {
   }
 }
 
+async function loadAccounts(): Promise<void> {
+  accountsLoading.value = true
+  accountsError.value = null
+
+  try {
+    accounts.value = await instrumentedGetFullList<FinanceAccount>('kaheeta_accounts', {
+      sort: 'sort_order,name',
+      requestKey: 'overview-accounts',
+    })
+  } catch (err) {
+    console.error('OverviewView: accounts load failed', err)
+    accountsError.value = "Couldn't load your accounts."
+    accounts.value = []
+  } finally {
+    accountsLoading.value = false
+  }
+}
+
 function addExpense(): void {
   void router.push({ name: 'wallet-expenses', query: { action: 'add-expense' } })
 }
@@ -91,7 +245,11 @@ function openReports(): void {
   void router.push({ name: 'wallet-expenses', query: { action: 'open-reports' } })
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadAccounts()
+  void reloadGroupBalances()
+})
 </script>
 
 <template>
@@ -103,6 +261,20 @@ onMounted(load)
       </div>
       <Button label="Add expense" icon="pi pi-plus" @click="addExpense" />
     </header>
+
+    <NetWorthCard
+      :is-loading="accountsLoading"
+      :error="accountsError"
+      :has-accounts="hasAccounts"
+      :net-worth="primaryNetWorth"
+      :assets="primaryAssets"
+      :liabilities="primaryLiabilities"
+      :is-negative="primaryNetWorthMinor < 0"
+      :other-currencies="otherCurrencySummaries"
+      @retry="loadAccounts"
+    />
+
+    <AccountsStrip v-if="hasAccounts" :items="accountStripItems" :has-more="hasMoreAccounts" />
 
     <WallecxSkeleton v-if="isLoading" variant="overview" />
 
@@ -160,6 +332,15 @@ onMounted(load)
 
       <QuickActions />
     </template>
+
+    <GroupBalancesCard
+      v-if="showGroupBalances"
+      :is-loading="groupBalancesLoading"
+      :error="groupBalancesError"
+      :primary="primaryGroupBalance"
+      :others="otherGroupBalances"
+      @retry="reloadGroupBalances"
+    />
   </div>
 </template>
 
