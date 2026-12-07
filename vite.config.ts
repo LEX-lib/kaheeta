@@ -65,7 +65,7 @@ export default defineConfig({
           {
             name: 'Add Expense',
             short_name: 'Add Expense',
-            url: '/wallet/expenses?action=add-expense',
+            url: '/wallet/transactions?action=add-expense',
             icons: [{ src: 'shortcuts/shortcut-add-expense.png', sizes: '96x96', type: 'image/png' }],
           },
           {
@@ -87,7 +87,7 @@ export default defineConfig({
           {
             name: 'Open Reports',
             short_name: 'Open Reports',
-            url: '/wallet/expenses?action=open-reports',
+            url: '/wallet/transactions?action=open-reports',
             icons: [
               { src: 'shortcuts/shortcut-open-reports.png', sizes: '96x96', type: 'image/png' },
             ],

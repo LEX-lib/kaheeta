@@ -5,7 +5,6 @@ import dayjs from 'dayjs'
 import { pb } from '@/lib/pocketbase'
 import { instrumentedGetFullList } from '@/lib/pocketbase/perfInstrument'
 import { useAuthStore } from '@/stores/auth'
-import { formatCurrency } from '@/lib/wallecx/currency'
 import { formatMinorUnits } from '@/lib/finance/money'
 import {
   accountBalance,
@@ -13,11 +12,15 @@ import {
   liabilityTotalByCurrency,
   netWorthByCurrency,
 } from '@/lib/finance/accounts'
-import { buildOverview, type OverviewSummary } from '@/lib/wallet/overview'
+import {
+  buildFinanceOverview,
+  pickOverviewCurrency,
+  type FinanceOverview,
+} from '@/lib/finance/overview'
 import { ACCOUNT_TYPE_ICONS, ACCOUNT_TYPE_LABELS } from '@/lib/finance/accountSchema'
 import { useGroupBalances } from '@/composables/useGroupBalances'
-import type { Expenses } from '@/types/wallecx/expenses/types'
-import type { ExpenseBudget } from '@/types/wallecx/expense-budgets/types'
+import type { FinanceTransaction } from '@/types/finance/transactions/types'
+import type { FinanceBudget } from '@/types/finance/budgets/types'
 import type { FinanceAccount } from '@/types/finance/accounts/types'
 import WallecxSkeleton from '@/components/wallecx/WallecxSkeleton.vue'
 import OverviewStatCard from './OverviewStatCard.vue'
@@ -34,18 +37,23 @@ const auth = useAuthStore()
 const PRIMARY_CURRENCY = 'PHP'
 const ACCOUNT_STRIP_LIMIT = 4
 
-const expenses = ref<Expenses[]>([])
-const budgets = ref<ExpenseBudget[]>([])
+const transactions = ref<FinanceTransaction[]>([])
+const budgets = ref<FinanceBudget[]>([])
 const isLoading = ref(true)
 const error = ref<string | null>(null)
 
-// Accounts load independently of the expense/budget summary so a failure in
+// Accounts load independently of the transaction/budget summary so a failure in
 // one never blanks the other section.
 const accounts = ref<FinanceAccount[]>([])
 const accountsLoading = ref(true)
 const accountsError = ref<string | null>(null)
 
-const summary = computed<OverviewSummary>(() => buildOverview(expenses.value, budgets.value))
+// The dashboard shows one display currency (never summed across currencies).
+const displayCurrency = computed(() => pickOverviewCurrency(transactions.value, budgets.value))
+
+const summary = computed<FinanceOverview>(() =>
+  buildFinanceOverview(transactions.value, budgets.value, dayjs(), displayCurrency.value),
+)
 
 const greeting = computed(() => {
   const hour = dayjs().hour()
@@ -75,8 +83,26 @@ const budgetProgress = computed(() => {
 })
 const budgetHelper = computed(() => {
   if (!budget.value.hasBudgets) return 'No budget set'
-  if (budgetOver.value) return `Over by ${formatCurrency(Math.abs(budget.value.left))}`
-  return `of ${formatCurrency(budget.value.total)} budget`
+  if (budgetOver.value)
+    return `Over by ${formatMinorUnits(Math.abs(budget.value.left), displayCurrency.value)}`
+  return `of ${formatMinorUnits(budget.value.total, displayCurrency.value)} budget`
+})
+
+const incomeHelper = computed(() =>
+  summary.value.monthIncome > 0 ? 'Income recorded this month' : 'No income this month',
+)
+
+const cashFlowTone = computed<'default' | 'success' | 'danger'>(() => {
+  const net = summary.value.netCashFlow
+  if (net > 0) return 'success'
+  if (net < 0) return 'danger'
+  return 'default'
+})
+
+const cashFlowHelper = computed(() => {
+  const net = summary.value.netCashFlow
+  if (net === 0) return 'Income matches spending'
+  return net > 0 ? 'Income covers spending' : 'Spending exceeds income'
 })
 
 // --- Accounts & net worth -------------------------------------------------
@@ -84,9 +110,15 @@ const budgetHelper = computed(() => {
 const activeAccounts = computed(() => accounts.value.filter((account) => !account.archived))
 const hasAccounts = computed(() => activeAccounts.value.length > 0)
 
-const netWorthTotals = computed(() => netWorthByCurrency(accounts.value))
-const assetTotals = computed(() => assetTotalByCurrency(accounts.value))
-const liabilityTotals = computed(() => liabilityTotalByCurrency(accounts.value))
+const netWorthTotals = computed(() =>
+  netWorthByCurrency(accounts.value, transactions.value),
+)
+const assetTotals = computed(() =>
+  assetTotalByCurrency(accounts.value, transactions.value),
+)
+const liabilityTotals = computed(() =>
+  liabilityTotalByCurrency(accounts.value, transactions.value),
+)
 
 const primaryNetWorthMinor = computed(() => netWorthTotals.value[PRIMARY_CURRENCY] ?? 0)
 const primaryNetWorth = computed(() =>
@@ -117,7 +149,7 @@ const otherCurrencySummaries = computed(() =>
 
 const accountStripItems = computed(() =>
   activeAccounts.value.slice(0, ACCOUNT_STRIP_LIMIT).map((account) => {
-    const balance = accountBalance(account)
+    const balance = accountBalance(account, transactions.value)
     const isCredit = account.type === 'credit'
     const currency = account.currency || PRIMARY_CURRENCY
     return {
@@ -198,18 +230,19 @@ async function load(): Promise<void> {
   error.value = null
 
   try {
-    const from = dayjs().subtract(5, 'month').startOf('month').format('YYYY-MM-DD')
-    const [expenseRecords, budgetRecords] = await Promise.all([
-      instrumentedGetFullList<Expenses>('wallecx_expenses', {
-        filter: pb.filter('expense_date >= {:from}', { from }),
-        sort: '-expense_date,-created',
-        requestKey: 'overview-expenses',
+    // One full non-deleted ledger powers both the dashboard stats (which filter
+    // by month internally) and the live account balances.
+    const [transactionRecords, budgetRecords] = await Promise.all([
+      instrumentedGetFullList<FinanceTransaction>('kaheeta_transactions', {
+        filter: pb.filter('deleted_at = ""'),
+        sort: '-transaction_date,-created',
+        requestKey: 'overview-transactions',
       }),
-      instrumentedGetFullList<ExpenseBudget>('wallecx_expense_budgets', {
-        requestKey: 'overview-budgets',
+      instrumentedGetFullList<FinanceBudget>('kaheeta_budgets', {
+        requestKey: 'overview-finance-budgets',
       }),
     ])
-    expenses.value = expenseRecords
+    transactions.value = transactionRecords
     budgets.value = budgetRecords
   } catch (err) {
     console.error('OverviewView: load failed', err)
@@ -238,11 +271,11 @@ async function loadAccounts(): Promise<void> {
 }
 
 function addExpense(): void {
-  void router.push({ name: 'wallet-expenses', query: { action: 'add-expense' } })
+  void router.push({ name: 'wallet-transactions', query: { action: 'add-expense' } })
 }
 
 function openReports(): void {
-  void router.push({ name: 'wallet-expenses', query: { action: 'open-reports' } })
+  void router.push({ name: 'wallet-transactions', query: { action: 'open-reports' } })
 }
 
 onMounted(() => {
@@ -293,14 +326,14 @@ onMounted(() => {
       <div class="overview-stats">
         <OverviewStatCard
           title="Spend this month"
-          :value="formatCurrency(summary.monthSpend)"
+          :value="formatMinorUnits(summary.monthSpend, displayCurrency)"
           :helper="spendHelper"
           :tone="spendTone"
         />
 
         <OverviewStatCard
           title="Budget left"
-          :value="budget.hasBudgets ? formatCurrency(budget.left) : '—'"
+          :value="budget.hasBudgets ? formatMinorUnits(budget.left, displayCurrency) : '—'"
           :helper="budgetHelper"
           :tone="budgetOver ? 'danger' : 'default'"
         >
@@ -323,10 +356,23 @@ onMounted(() => {
             Set up a budget in Reports
           </button>
         </OverviewStatCard>
+
+        <OverviewStatCard
+          title="Income this month"
+          :value="formatMinorUnits(summary.monthIncome, displayCurrency)"
+          :helper="incomeHelper"
+        />
+
+        <OverviewStatCard
+          title="Net cash flow"
+          :value="formatMinorUnits(summary.netCashFlow, displayCurrency)"
+          :helper="cashFlowHelper"
+          :tone="cashFlowTone"
+        />
       </div>
 
       <div class="overview-body">
-        <SpendTrendChart :points="summary.trend" />
+        <SpendTrendChart :points="summary.trend" :currency="displayCurrency" />
         <RecentActivityList :items="summary.recent" />
       </div>
 

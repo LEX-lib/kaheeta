@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import { formatCurrency } from '@/lib/wallecx/currency'
-import type { Expenses } from '@/types/wallecx/expenses/types'
+import { formatMinorUnits } from '@/lib/finance/money'
+import type { FinanceTransaction } from '@/types/finance/transactions/types'
 
-const props = defineProps<{ items: Expenses[] }>()
+const props = defineProps<{ items: FinanceTransaction[] }>()
 
 const router = useRouter()
 
@@ -12,8 +12,19 @@ function displayDate(value: string): string {
   return dayjs(value).format('D MMM YYYY')
 }
 
+function amountLabel(item: FinanceTransaction): string {
+  const value = formatMinorUnits(item.amount, item.currency || 'PHP')
+  if (item.type === 'income') return `+${value}`
+  if (item.type === 'expense') return `−${value}`
+  return value
+}
+
+function categoryLabel(item: FinanceTransaction): string {
+  return item.category || 'Uncategorised'
+}
+
 function addExpense(): void {
-  void router.push({ name: 'wallet-expenses', query: { action: 'add-expense' } })
+  void router.push({ name: 'wallet-transactions', query: { action: 'add-expense' } })
 }
 </script>
 
@@ -21,7 +32,7 @@ function addExpense(): void {
   <section class="recent-card">
     <header class="recent-header">
       <h2 class="recent-title">Recent activity</h2>
-      <RouterLink :to="{ name: 'wallet-expenses' }" class="recent-link">
+      <RouterLink :to="{ name: 'wallet-transactions' }" class="recent-link">
         View all
       </RouterLink>
     </header>
@@ -29,23 +40,23 @@ function addExpense(): void {
     <ul v-if="props.items.length" class="recent-list">
       <li v-for="item in props.items" :key="item.id">
         <RouterLink
-          :to="{ name: 'wallet-expenses' }"
+          :to="{ name: 'wallet-transactions' }"
           class="recent-row"
-          :aria-label="`${item.description}, ${formatCurrency(item.amount)}, ${displayDate(item.expense_date)}`"
+          :aria-label="`${item.description}, ${amountLabel(item)}, ${displayDate(item.transaction_date)}`"
         >
           <span class="recent-meta">
-            <span class="recent-category">{{ item.category }}</span>
-            <span class="recent-date">{{ displayDate(item.expense_date) }}</span>
+            <span class="recent-category">{{ categoryLabel(item) }}</span>
+            <span class="recent-date">{{ displayDate(item.transaction_date) }}</span>
           </span>
           <span class="recent-description">{{ item.description }}</span>
-          <span class="recent-amount">{{ formatCurrency(item.amount) }}</span>
+          <span class="recent-amount" :class="`is-${item.type}`">{{ amountLabel(item) }}</span>
         </RouterLink>
       </li>
     </ul>
 
     <div v-else class="recent-empty">
-      <p class="recent-empty-title">No expenses yet</p>
-      <p class="recent-empty-copy">Track your first expense to see it here.</p>
+      <p class="recent-empty-title">No transactions yet</p>
+      <p class="recent-empty-copy">Track your first transaction to see it here.</p>
       <Button label="Add expense" icon="pi pi-plus" size="small" @click="addExpense" />
     </div>
   </section>
@@ -154,6 +165,10 @@ function addExpense(): void {
   font-weight: 600;
   color: var(--color-typo-heading);
   white-space: nowrap;
+}
+
+.recent-amount.is-income {
+  color: var(--color-status-success);
 }
 
 .recent-empty {

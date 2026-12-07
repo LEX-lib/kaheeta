@@ -18,8 +18,10 @@ const props = withDefaults(
   defineProps<{
     /** Sort order assigned to a new account (max existing + 1). */
     nextSortOrder?: number
+    /** Lock type/currency once transactions reference the account. */
+    hasTransactions?: boolean
   }>(),
-  { nextSortOrder: 0 },
+  { nextSortOrder: 0, hasTransactions: false },
 )
 
 const toast = useToast()
@@ -36,6 +38,7 @@ const baseDialogRef = ref<InstanceType<typeof BaseMobileDialog> | null>(null)
 const isSaving = ref(false)
 
 const isEditMode = computed(() => record.value !== null)
+const structuralLock = computed(() => isEditMode.value && props.hasTransactions)
 const dialogHeader = computed(() => (isEditMode.value ? 'Edit account' : 'Add account'))
 
 // Form state
@@ -385,7 +388,7 @@ async function onSubmit(): Promise<void> {
           option-label="label"
           option-value="value"
           fluid
-          :disabled="isSaving"
+          :disabled="isSaving || structuralLock"
           :invalid="Boolean(typeError)"
           :pt="{ label: { 'aria-describedby': typeError ? 'account-type-error' : undefined } }"
           @update:model-value="onTypeChange"
@@ -393,6 +396,9 @@ async function onSubmit(): Promise<void> {
         <Message v-if="typeError" id="account-type-error" severity="error" size="small" variant="simple">
           {{ typeError }}
         </Message>
+        <p v-if="structuralLock" class="text-xs" style="color: var(--color-typo-muted)">
+          Type and currency are locked once transactions reference this account.
+        </p>
       </div>
 
       <!-- Currency -->
@@ -405,7 +411,7 @@ async function onSubmit(): Promise<void> {
           v-model="currency"
           fluid
           maxlength="3"
-          :disabled="isSaving"
+          :disabled="isSaving || structuralLock"
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"

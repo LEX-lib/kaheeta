@@ -36,7 +36,7 @@ export const WALLET_NAV_SECTIONS: WalletNavSection[] = [
     label: 'Money',
     items: [
       { label: 'Accounts', icon: 'mdi:bank', routeName: 'wallet-accounts' },
-      { label: 'Expenses', icon: 'mdi:cash-multiple', routeName: 'wallet-expenses' },
+      { label: 'Transactions', icon: 'mdi:cash-multiple', routeName: 'wallet-transactions' },
     ],
   },
   {
@@ -68,8 +68,8 @@ export const WALLET_NAV_SECTIONS: WalletNavSection[] = [
  */
 export const ACTION_ROUTE_MAP: Record<string, string> = {
   'add-account': 'wallet-accounts',
-  'add-expense': 'wallet-expenses',
-  'open-reports': 'wallet-expenses',
+  'add-expense': 'wallet-transactions',
+  'open-reports': 'wallet-transactions',
   'add-vaccination': 'wallet-vaccinations',
   'add-membership': 'wallet-memberships',
   'add-checklist': 'wallet-checklists',

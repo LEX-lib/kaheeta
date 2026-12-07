@@ -31,7 +31,8 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 - `/wallet` → `wallet/WalletLayout.vue` — the Kaheeta app shell, `meta.requiresAuth`. It renders a nested, route-driven section tree:
   - `/wallet` (`wallet`) → `wallet/OverviewView.vue`
   - `/wallet/accounts` (`wallet-accounts`) → `finance/AccountsView.vue`
-  - `/wallet/expenses` (`wallet-expenses`) → `wallecx/ExpensesTab.vue`
+  - `/wallet/transactions` (`wallet-transactions`) → `finance/TransactionsView.vue` (List + Reports sub-tabs)
+  - `/wallet/expenses` → redirects to `/wallet/transactions` (legacy bookmarks keep working)
   - `/wallet/vaccinations` (`wallet-vaccinations`) → `wallecx/VaccinationsTab.vue`
   - `/wallet/memberships` (`wallet-memberships`) → `wallecx/MembershipsTab.vue`
   - `/wallet/checklists` (`wallet-checklists`) → `wallecx/ChecklistsTab.vue`
@@ -45,20 +46,24 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 `WalletLayout.vue` owns everything the old `WallecxApp.vue` `<Tabs>` shell used to: the persistent desktop sidebar (`min-width: 1024px`), the mobile `Drawer`, the `Suspense` fallback keyed by `route.meta.skeleton`, the SW update prompt / storage-persistence logic, `PwaInstallBanner`, and `ConfirmDialog`. Feature sections remain in `src/components/wallecx/`.
 
 - `src/lib/wallet/navigation.ts` is the pure nav model (`WALLET_NAV_SECTIONS`) plus the `?action=…` → route map (`ACTION_ROUTE_MAP`). It must not import the router.
-- Deep links (`/wallet/expenses?action=add-expense`, PWA shortcuts) are decoded once in `WalletLayout` into the `useWalletAction` singleton, then the destination section's `watch(pendingAction, …, { immediate: true })` consumes and clears it. Sections only clear actions they actually handle.
+- Deep links (`/wallet/transactions?action=add-expense`, PWA shortcuts) are decoded once in `WalletLayout` into the `useWalletAction` singleton, then the destination section's `watch(pendingAction, …, { immediate: true })` consumes and clears it. Sections only clear actions they actually handle.
 - `useWalletNav` is the shared Drawer open/close singleton used by both `WalletLayout` and the navbar hamburger. It also holds the desktop collapse preference (persisted to `kaheeta:sidebar-collapsed`); the sidebar has three states: expanded (240px), collapsed icon rail (72px, labels exposed via `aria-label`/`title`), and the mobile Drawer below 1024px.
-- `src/lib/wallet/overview.ts` builds the Overview summary (month spend, budget left, six-month trend, recent activity) from `wallecx_expenses` + `wallecx_expense_budgets`; it is pure and unit-tested.
+- `src/lib/finance/overview.ts` builds the Overview summary (month spend/income, budget left, six-month trend, recent activity) from `kaheeta_transactions` + `kaheeta_budgets`, in one display currency; it is pure and unit-tested.
 - The sidebar offsets itself with `--kaheeta-navbar-height` (defined in `base.css`); keep that value in sync with `KaheetaNavBar`.
 
 `App.vue` renders one shared navbar — `KaheetaNavBar` — across **all** routes inside a flex-column shell (`<div class="flex min-h-screen flex-col">` → navbar + `<main class="flex flex-1 flex-col">`). The theme toggle is always visible in the navbar (every auth state). The rest adapts via `useProfileMenu`: logged-out shows a "Log in" CTA; logged-in shows the profile menu (My Wallet / Log out). `App.vue` passes `:show-login="route.name !== 'login'"` so the login page doesn't show a redundant "Log in" button.
 
-## Finance domain (Phase 2: accounts, net worth, balances)
+## Finance domain (accounts, ledger, reports)
 
 - `kaheeta_accounts` is a real PocketBase collection (user-scoped list/view/create/update/delete rules, so records are never visible across accounts). Backend changes are recorded in `pocketbase/BACKEND-CHANGELOG.md` with pre/post snapshots in `pocketbase/schema/`; append entries, never edit history.
-- The finance domain lives beside the wallecx features rather than inside them: `src/lib/finance/` holds the pure helpers (money math, account selectors, per-currency net worth, group-balance aggregation) and `src/components/finance/` holds the accounts UI (`AccountsView.vue`).
+- The finance domain lives beside the wallecx features rather than inside them: `src/lib/finance/` holds the pure helpers (money math, account selectors, per-currency net worth, ledger filters, reports, group-balance aggregation) and `src/components/finance/` holds the UI (`AccountsView`, `TransactionsView` + List/Reports, `ManageTransaction`, `ManageBudget`).
+- **Account balances are derived from the ledger.** `AccountsView` and `Overview` fetch all non-deleted `kaheeta_transactions` for the user to compute live balances; this is a known unbounded read until a server aggregate lands in Phase 4.
 - **Money convention:** every finance amount is an **integer in minor units** (centavos), never a float. `credit` accounts store the amount owed as a **negative** balance, so summing signed balances yields net worth directly.
 - **Never sum across currencies.** Net worth/asset totals are grouped and returned per currency code.
-- Accounts are **archived, not deleted**, in Phase 2 (`archived` flag); archived accounts are excluded from totals unless explicitly included.
+- Accounts are **archived, not deleted**, by default (`archived` flag); an account can only be deleted when no transaction references it. Archived accounts are excluded from totals unless explicitly included.
+- The ledger lives in `kaheeta_transactions` (`expense` / `income` / `transfer`), with `kaheeta_categories` for suggestions and `kaheeta_budgets` for category budgets. `amount` is always a positive integer in minor units; `type` determines the sign. Transfers post `-amount` to `account` and `+amount` to `transfer_account` and are net-worth neutral.
+- Soft-deleted transactions (`deleted_at` non-empty) are excluded from balances, reports, and lists. `client_id` is the idempotency key (manual UUID, import `legacy-<id>`).
+- The legacy `wallecx_expenses` collection remains untouched as a rollback archive; the live UI reads `kaheeta_transactions`. `/wallet/expenses` redirects to `/wallet/transactions`.
 
 ## The "wallecx" vs "kaheeta" boundary (read before renaming anything)
 

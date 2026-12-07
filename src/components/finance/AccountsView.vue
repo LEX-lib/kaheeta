@@ -14,6 +14,7 @@ import {
 } from '@/lib/finance/accounts'
 import { formatMinorUnits } from '@/lib/finance/money'
 import type { FinanceAccount } from '@/types/finance/accounts/types'
+import type { FinanceTransaction } from '@/types/finance/transactions/types'
 import WallecxSkeleton from '@/components/wallecx/WallecxSkeleton.vue'
 import AccountCard from './AccountCard.vue'
 import ManageAccount from './ManageAccount.vue'
@@ -31,6 +32,13 @@ const showArchived = ref(false)
 const showManage = ref(false)
 const manageRecord = ref<FinanceAccount | null>(null)
 
+// Live balances come from the ledger. Transactions load independently of the
+// account list: a ledger failure must never blank the page — cards fall back to
+// opening balances with an inline notice.
+const transactions = ref<FinanceTransaction[]>([])
+const transactionsLoading = ref(true)
+const transactionsError = ref<string | null>(null)
+
 const activeAccounts = computed(() => accounts.value.filter((account) => !account.archived))
 const visibleAccounts = computed(() =>
   showArchived.value ? accounts.value : activeAccounts.value,
@@ -45,9 +53,13 @@ const archivedCount = computed(() => accounts.value.length - activeAccounts.valu
 
 // Totals are always per-currency and exclude archived accounts (archived money
 // is not part of net worth). Currencies are never added together.
-const netWorth = computed(() => netWorthByCurrency(accounts.value))
-const assets = computed(() => assetTotalByCurrency(accounts.value))
-const liabilities = computed(() => liabilityTotalByCurrency(accounts.value))
+const netWorth = computed(() => netWorthByCurrency(accounts.value, transactions.value))
+const assets = computed(() => assetTotalByCurrency(accounts.value, transactions.value))
+const liabilities = computed(() => liabilityTotalByCurrency(accounts.value, transactions.value))
+
+function balanceFor(account: FinanceAccount): number {
+  return accountBalance(account, transactions.value)
+}
 
 const netWorthPrimary = computed(() => netWorth.value[PRIMARY_CURRENCY] ?? 0)
 const assetsPrimary = computed(() => assets.value[PRIMARY_CURRENCY] ?? 0)
@@ -97,6 +109,25 @@ async function load(): Promise<void> {
   }
 }
 
+async function loadTransactions(): Promise<void> {
+  transactionsLoading.value = true
+  transactionsError.value = null
+
+  try {
+    transactions.value = await instrumentedGetFullList<FinanceTransaction>('kaheeta_transactions', {
+      filter: pb.filter('deleted_at = ""'),
+      sort: '-transaction_date,-created',
+      requestKey: 'accounts-transactions',
+    })
+  } catch (e: unknown) {
+    console.error('AccountsView: transactions load failed', e)
+    transactions.value = []
+    transactionsError.value = "Couldn't load transactions — showing opening balances."
+  } finally {
+    transactionsLoading.value = false
+  }
+}
+
 function openCreate(): void {
   manageRecord.value = null
   showManage.value = true
@@ -119,9 +150,55 @@ function onUpdated(record: FinanceAccount): void {
   )
 }
 
-// Phase 2 deliberately exposes archive/restore only. A destructive delete needs
-// a "no transactions reference this account" guard, which arrives with the
-// Phase 3 ledger (`kaheeta_transactions`); archive is the safe default until then.
+// Archive/restore stays the default. Delete is only offered once we can prove
+// no ledger row references the account (as the source or the transfer target).
+function isAccountReferenced(accountId: string): boolean {
+  return transactions.value.some(
+    (tx) =>
+      !tx.deleted_at && (tx.account === accountId || tx.transfer_account === accountId),
+  )
+}
+
+function deleteAccount(account: FinanceAccount): void {
+  if (transactionsLoading.value) {
+    toast.info('Still loading transactions. Try again in a moment.')
+    return
+  }
+
+  if (transactionsError.value) {
+    toast.error('Reload transactions before deleting an account.')
+    return
+  }
+
+  if (isAccountReferenced(account.id)) {
+    toast.warning(
+      `"${account.name}" has transactions. Archive it instead so your history stays intact.`,
+    )
+    return
+  }
+
+  confirm.require({
+    header: 'Delete account?',
+    message: `"${account.name}" will be permanently deleted. This can't be undone.`,
+    icon: 'pi pi-trash',
+    acceptProps: { label: 'Delete', severity: 'danger' },
+    rejectProps: { label: 'Cancel', severity: 'secondary' },
+    accept: async () => {
+      try {
+        await pb
+          .collection('kaheeta_accounts')
+          .delete(account.id, { requestKey: 'accounts-delete' })
+        accounts.value = accounts.value.filter((record) => record.id !== account.id)
+        toast.success('Account deleted.')
+      } catch (e: unknown) {
+        console.error('AccountsView: delete failed', e)
+        toast.error('Failed to delete account.')
+      }
+    },
+  })
+}
+
+// Archive/restore stays the default action on every account card.
 function setArchived(account: FinanceAccount, archived: boolean): void {
   confirm.require({
     header: archived ? 'Archive account?' : 'Restore account?',
@@ -165,7 +242,10 @@ watch(
   { immediate: true },
 )
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadTransactions()
+})
 </script>
 
 <template>
@@ -219,6 +299,33 @@ onMounted(load)
         </div>
       </section>
 
+      <section
+        v-if="transactionsError"
+        class="accounts-note accounts-note-warning"
+        role="status"
+      >
+        <iconify-icon
+          icon="mdi:alert-circle-outline"
+          width="22"
+          height="22"
+          aria-hidden="true"
+        ></iconify-icon>
+        <p>{{ transactionsError }}</p>
+        <Button
+          label="Retry"
+          icon="pi pi-refresh"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="loadTransactions"
+        />
+      </section>
+
+      <section v-else-if="transactionsLoading" class="accounts-note" role="status">
+        <iconify-icon icon="mdi:sync" width="22" height="22" aria-hidden="true"></iconify-icon>
+        <p>Updating balances from your transactions…</p>
+      </section>
+
       <div class="accounts-toolbar">
         <div class="archived-toggle">
           <ToggleSwitch v-model="showArchived" input-id="show-archived-accounts" />
@@ -239,11 +346,12 @@ onMounted(load)
             v-for="account in assetAccounts"
             :key="account.id"
             :account="account"
-            :balance="accountBalance(account)"
+            :balance="balanceFor(account)"
             :is-archived="account.archived"
             @edit="openEdit"
             @archive="setArchived($event, true)"
             @restore="setArchived($event, false)"
+            @delete="deleteAccount"
           />
         </div>
       </section>
@@ -255,11 +363,12 @@ onMounted(load)
             v-for="account in liabilityAccounts"
             :key="account.id"
             :account="account"
-            :balance="accountBalance(account)"
+            :balance="balanceFor(account)"
             :is-archived="account.archived"
             @edit="openEdit"
             @archive="setArchived($event, true)"
             @restore="setArchived($event, false)"
+            @delete="deleteAccount"
           />
         </div>
       </section>
@@ -269,6 +378,7 @@ onMounted(load)
       v-model:visible="showManage"
       v-model:record="manageRecord"
       :next-sort-order="nextSortOrder"
+      :has-transactions="manageRecord ? isAccountReferenced(manageRecord.id) : false"
       @created="onCreated"
       @updated="onUpdated"
     />
@@ -458,15 +568,29 @@ onMounted(load)
 
 .accounts-note {
   flex-direction: row;
+  flex-wrap: wrap;
   justify-content: center;
   padding: 0.875rem 1rem;
   text-align: left;
 }
 
 .accounts-note p {
+  flex: 1 1 14rem;
   margin: 0;
   font-size: 0.875rem;
   color: var(--color-typo-body);
+}
+
+.accounts-note-warning {
+  border-color: color-mix(
+    in srgb,
+    var(--color-status-warning) 45%,
+    var(--color-surface-divider)
+  );
+}
+
+.accounts-note-warning iconify-icon {
+  color: var(--color-status-warning);
 }
 
 .accounts-empty-title,

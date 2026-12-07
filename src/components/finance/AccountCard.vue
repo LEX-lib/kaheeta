@@ -19,6 +19,7 @@ const emit = defineEmits<{
   edit: [account: FinanceAccount]
   archive: [account: FinanceAccount]
   restore: [account: FinanceAccount]
+  delete: [account: FinanceAccount]
 }>()
 
 const icon = computed(() => props.account.icon || ACCOUNT_TYPE_ICONS[props.account.type])
@@ -109,6 +110,16 @@ const availableLabel = computed(() => {
           height="20"
           aria-hidden="true"
         ></iconify-icon>
+      </button>
+
+      <button
+        type="button"
+        class="account-action is-danger"
+        :aria-label="`Delete ${account.name}`"
+        :title="`Delete ${account.name}`"
+        @click="emit('delete', account)"
+      >
+        <iconify-icon icon="mdi:trash-can-outline" width="20" height="20" aria-hidden="true"></iconify-icon>
       </button>
     </div>
   </article>
@@ -228,5 +239,34 @@ const availableLabel = computed(() => {
 .account-action:focus-visible {
   outline: 2px solid var(--color-brand-accent);
   outline-offset: 2px;
+}
+
+.account-action.is-danger:hover {
+  background: color-mix(in srgb, var(--color-status-error) 12%, transparent);
+  color: var(--color-status-error);
+}
+
+/* Narrow phones: drop the action row below the copy so a long balance never
+   competes with three 44px targets inside the 360px budget. */
+@media (max-width: 480px) {
+  .account-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'icon body'
+      'actions actions';
+  }
+
+  .account-icon {
+    grid-area: icon;
+  }
+
+  .account-body {
+    grid-area: body;
+  }
+
+  .account-actions {
+    grid-area: actions;
+    justify-content: flex-end;
+  }
 }
 </style>
