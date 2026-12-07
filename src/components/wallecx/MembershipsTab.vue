@@ -30,7 +30,8 @@ const manageRecord = ref<Memberships | null>(null)
 // Separate token lifecycle for the Manage dialog — the shared `fileToken` is cleared
 // by the detail Dialog's @hide handler asynchronously (after the close animation), which
 // would blank the token mid-render of ManageMembership in the openEdit flow (showDetail=false
-// → showManage=true → detail @hide fires later → fileToken=''). Mirrors ExpensesTab pattern.
+// → showManage=true → detail @hide fires later → fileToken=''). The legacy
+// Expenses tab used the same split-token pattern before it was retired.
 const manageToken = ref<string>('')
 const confirm = useConfirm()
 const isMobile = useIsMobile()

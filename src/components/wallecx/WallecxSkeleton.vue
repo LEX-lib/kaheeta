@@ -27,12 +27,12 @@ const props = withDefaults(defineProps<Props>(), { count: 1 })
     </Card>
   </div>
 
-  <!-- expense-row → mirrors ExpensesListView.vue lines 128–131 -->
+  <!-- expense-row → placeholder rows for the finance TransactionList -->
   <div v-else-if="props.variant === 'expense-row'" class="flex flex-col gap-1">
     <Skeleton v-for="i in props.count" :key="i" height="3rem" class="w-full rounded" />
   </div>
 
-  <!-- reports-chart → mirrors ExpensesReportsView.vue lines 430–435 -->
+  <!-- reports-chart → placeholder for the finance ReportsView chart -->
   <div v-else-if="props.variant === 'reports-chart'" class="mt-6 flex flex-col items-center gap-3">
     <Skeleton width="12rem" height="2.5rem" />
     <Skeleton width="8rem" height="3rem" />

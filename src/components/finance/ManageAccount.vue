@@ -121,7 +121,7 @@ function populateForm(rec: FinanceAccount | null): void {
   }
 }
 
-// Populate the form whenever the edited record changes (mirrors ManageExpense).
+// Populate the form whenever the edited record changes (mirrors ManageTransaction).
 watch(
   () => record.value,
   (rec) => {

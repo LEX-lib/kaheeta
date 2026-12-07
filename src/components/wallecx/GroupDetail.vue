@@ -218,8 +218,7 @@ function sharesFor(expenseId: string): SplitShare[] {
 }
 
 // Export the group's ledger as JSON (desktop only — reachable from the header
-// menu). Mirrors ExpensesTab's "Download records". Uses the already-loaded
-// expenses/shares/balances; no extra fetch.
+// menu). Uses the already-loaded expenses/shares/balances; no extra fetch.
 function exportJson(): void {
   if (isExporting.value) return
   isExporting.value = true
