@@ -30,6 +30,7 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 - `/` → `landing/LandingPage.vue` — public delveen marketing page (dark navy theme baked into scoped CSS). Login entry points here route to `/login?redirect=/wallet`.
 - `/wallet` → `wallet/WalletLayout.vue` — the Kaheeta app shell, `meta.requiresAuth`. It renders a nested, route-driven section tree:
   - `/wallet` (`wallet`) → `wallet/OverviewView.vue`
+  - `/wallet/accounts` (`wallet-accounts`) → `finance/AccountsView.vue`
   - `/wallet/expenses` (`wallet-expenses`) → `wallecx/ExpensesTab.vue`
   - `/wallet/vaccinations` (`wallet-vaccinations`) → `wallecx/VaccinationsTab.vue`
   - `/wallet/memberships` (`wallet-memberships`) → `wallecx/MembershipsTab.vue`
@@ -50,6 +51,14 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 - The sidebar offsets itself with `--kaheeta-navbar-height` (defined in `base.css`); keep that value in sync with `KaheetaNavBar`.
 
 `App.vue` renders one shared navbar — `KaheetaNavBar` — across **all** routes inside a flex-column shell (`<div class="flex min-h-screen flex-col">` → navbar + `<main class="flex flex-1 flex-col">`). The theme toggle is always visible in the navbar (every auth state). The rest adapts via `useProfileMenu`: logged-out shows a "Log in" CTA; logged-in shows the profile menu (My Wallet / Log out). `App.vue` passes `:show-login="route.name !== 'login'"` so the login page doesn't show a redundant "Log in" button.
+
+## Finance domain (Phase 2: accounts, net worth, balances)
+
+- `kaheeta_accounts` is a real PocketBase collection (user-scoped list/view/create/update/delete rules, so records are never visible across accounts). Backend changes are recorded in `pocketbase/BACKEND-CHANGELOG.md` with pre/post snapshots in `pocketbase/schema/`; append entries, never edit history.
+- The finance domain lives beside the wallecx features rather than inside them: `src/lib/finance/` holds the pure helpers (money math, account selectors, per-currency net worth, group-balance aggregation) and `src/components/finance/` holds the accounts UI (`AccountsView.vue`).
+- **Money convention:** every finance amount is an **integer in minor units** (centavos), never a float. `credit` accounts store the amount owed as a **negative** balance, so summing signed balances yields net worth directly.
+- **Never sum across currencies.** Net worth/asset totals are grouped and returned per currency code.
+- Accounts are **archived, not deleted**, in Phase 2 (`archived` flag); archived accounts are excluded from totals unless explicitly included.
 
 ## The "wallecx" vs "kaheeta" boundary (read before renaming anything)
 

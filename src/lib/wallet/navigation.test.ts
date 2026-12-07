@@ -23,6 +23,7 @@ describe('wallet navigation model', () => {
     ])
     expect(navItems.map((item) => item.label)).toEqual([
       'Overview',
+      'Accounts',
       'Expenses',
       'Membership Cards',
       'Vaccinations',
@@ -32,6 +33,7 @@ describe('wallet navigation model', () => {
     ])
     expect(navItems.map((item) => item.icon)).toEqual([
       'mdi:view-dashboard-outline',
+      'mdi:bank',
       'mdi:cash-multiple',
       'mdi:card-account-details-outline',
       'mdi:needle',
@@ -61,6 +63,7 @@ describe('wallet navigation model', () => {
 
   it('covers every action the shell advertises', () => {
     expect(Object.keys(ACTION_ROUTE_MAP).sort()).toEqual([
+      'add-account',
       'add-checklist',
       'add-expense',
       'add-membership',

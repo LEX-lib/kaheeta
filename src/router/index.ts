@@ -23,6 +23,12 @@ const router = createRouter({
           meta: { skeleton: "overview" },
         },
         {
+          path: "accounts",
+          name: "wallet-accounts",
+          component: () => import("@/components/finance/AccountsView.vue"),
+          meta: { skeleton: "accounts" },
+        },
+        {
           path: "expenses",
           name: "wallet-expenses",
           component: () => import("@/components/wallecx/ExpensesTab.vue"),

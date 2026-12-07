@@ -8,6 +8,7 @@
 
 export type WalletSectionIcon =
   | 'mdi:view-dashboard-outline'
+  | 'mdi:bank'
   | 'mdi:cash-multiple'
   | 'mdi:card-account-details-outline'
   | 'mdi:needle'
@@ -33,7 +34,10 @@ export const WALLET_NAV_SECTIONS: WalletNavSection[] = [
   },
   {
     label: 'Money',
-    items: [{ label: 'Expenses', icon: 'mdi:cash-multiple', routeName: 'wallet-expenses' }],
+    items: [
+      { label: 'Accounts', icon: 'mdi:bank', routeName: 'wallet-accounts' },
+      { label: 'Expenses', icon: 'mdi:cash-multiple', routeName: 'wallet-expenses' },
+    ],
   },
   {
     label: 'Wallet',
@@ -63,6 +67,7 @@ export const WALLET_NAV_SECTIONS: WalletNavSection[] = [
  * Cleared from the URL by WalletLayout once the target section is mounted.
  */
 export const ACTION_ROUTE_MAP: Record<string, string> = {
+  'add-account': 'wallet-accounts',
   'add-expense': 'wallet-expenses',
   'open-reports': 'wallet-expenses',
   'add-vaccination': 'wallet-vaccinations',
