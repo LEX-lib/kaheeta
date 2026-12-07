@@ -1,5 +1,10 @@
 import type { FinanceAccount } from '@/types/finance/accounts/types'
 import type { BalanceEffect } from '@/types/finance/shared/types'
+import { accountBalance } from './balance'
+
+// Keep the Phase 2 import surface stable: callers may import balance helpers
+// from either `@/lib/finance/accounts` or `@/lib/finance/balance`.
+export { accountBalance, balancesByAccount, transactionEffect } from './balance'
 
 const ASSET_TYPES: ReadonlySet<FinanceAccount['type']> = new Set([
   'cash',
@@ -11,32 +16,6 @@ const ASSET_TYPES: ReadonlySet<FinanceAccount['type']> = new Set([
 function toAmount(value: unknown): number {
   const amount = Number(value)
   return Number.isFinite(amount) ? amount : 0
-}
-
-/** Signed balance effect of one transaction on one account. */
-export function transactionEffect(tx: BalanceEffect, accountId: string): number {
-  if (tx.deleted_at) return 0
-  const amount = toAmount(tx.amount)
-  if (tx.type === 'expense') return tx.account === accountId ? -amount : 0
-  if (tx.type === 'income') return tx.account === accountId ? amount : 0
-  if (tx.account === accountId) return -amount
-  if (tx.transfer_account === accountId) return amount
-  return 0
-}
-
-/**
- * Current balance of an account: opening balance plus every non-deleted
- * transaction that touches it. Phase 2 passes no transactions; the parameter
- * exists so Phase 3 can drop the ledger in unchanged.
- */
-export function accountBalance(
-  account: FinanceAccount,
-  transactions: BalanceEffect[] = [],
-): number {
-  return transactions.reduce(
-    (balance, tx) => balance + transactionEffect(tx, account.id),
-    toAmount(account.opening_balance),
-  )
 }
 
 /** Sum all signed balances for one currency, excluding archived accounts. */

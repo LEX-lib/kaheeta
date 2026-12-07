@@ -29,10 +29,14 @@ const router = createRouter({
           meta: { skeleton: "accounts" },
         },
         {
-          path: "expenses",
-          name: "wallet-expenses",
-          component: () => import("@/components/wallecx/ExpensesTab.vue"),
+          path: "transactions",
+          name: "wallet-transactions",
+          component: () => import("@/components/finance/TransactionsView.vue"),
           meta: { skeleton: "expense-row" },
+        },
+        {
+          path: "expenses",
+          redirect: { name: "wallet-transactions" },
         },
         {
           path: "vaccinations",

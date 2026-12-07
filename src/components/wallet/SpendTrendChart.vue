@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { formatCurrency } from '@/lib/wallecx/currency'
+import { formatMinorUnits } from '@/lib/finance/money'
 import { useChartTheme } from '@/composables/useChartTheme'
-import type { TrendPoint } from '@/lib/wallet/overview'
+import type { TrendPoint } from '@/lib/finance/overview'
 
-const props = defineProps<{ points: TrendPoint[] }>()
+/**
+ * `points[].total` is an integer in minor units (centavos); the axis, tooltip,
+ * and accessible table all format through `formatMinorUnits`.
+ */
+const props = withDefaults(
+  defineProps<{ points: TrendPoint[]; currency?: string }>(),
+  { currency: 'PHP' },
+)
 
 const {
   paletteColors,
@@ -47,7 +54,8 @@ const chartOptions = computed(() => ({
       borderColor: dividerColor.value,
       borderWidth: 1,
       callbacks: {
-        label: (ctx: { parsed: { y: number } }) => formatCurrency(ctx.parsed.y),
+        label: (ctx: { parsed: { y: number } }) =>
+          formatMinorUnits(ctx.parsed.y, props.currency),
       },
     },
   },
@@ -59,9 +67,13 @@ const chartOptions = computed(() => ({
     },
     y: {
       beginAtZero: true,
+      // Keep the empty/no-spend axis readable: Chart.js otherwise picks a
+      // fractional cent range and repeats "₱0.01" ticks. The floor is ₱1.
+      suggestedMax: Math.max(100, ...props.points.map((point) => point.total)),
       ticks: {
         color: mutedColor.value,
-        callback: (value: number | string) => formatCurrency(Number(value)),
+        callback: (value: number | string) =>
+          formatMinorUnits(Number(value), props.currency),
       },
       grid: { color: gridColor.value },
       border: { color: dividerColor.value },
@@ -101,7 +113,7 @@ const chartOptions = computed(() => ({
       <tbody>
         <tr v-for="point in points" :key="point.key">
           <th scope="row">{{ point.label }}</th>
-          <td>{{ formatCurrency(point.total) }}</td>
+          <td>{{ formatMinorUnits(point.total, props.currency) }}</td>
         </tr>
       </tbody>
     </table>

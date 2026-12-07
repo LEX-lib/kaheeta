@@ -14,13 +14,13 @@ const actions: QuickAction[] = [
   {
     label: 'Add expense',
     icon: 'mdi:cash-multiple',
-    routeName: 'wallet-expenses',
+    routeName: 'wallet-transactions',
     action: 'add-expense',
   },
   {
     label: 'Open reports',
     icon: 'mdi:chart-bar',
-    routeName: 'wallet-expenses',
+    routeName: 'wallet-transactions',
     action: 'open-reports',
   },
   {

@@ -24,7 +24,7 @@ describe('wallet navigation model', () => {
     expect(navItems.map((item) => item.label)).toEqual([
       'Overview',
       'Accounts',
-      'Expenses',
+      'Transactions',
       'Membership Cards',
       'Vaccinations',
       'Checklists',

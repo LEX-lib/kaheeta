@@ -1,8 +1,8 @@
 /**
- * Minimal transaction shape shared by Phase 2 (accounts) and Phase 3 (ledger).
+ * Minimal transaction shape used by the balance helpers.
  *
- * Phase 2 has no transactions yet; balance selectors accept an empty array so
- * Phase 3 can pass ledger rows without changing any call sites.
+ * This mirrors the live `kaheeta_transactions` ledger rows; `amount` is always
+ * positive and `type` determines the signed effect on an account.
  */
 export interface BalanceEffect {
   /** `kaheeta_accounts` record id the transaction posts against. */

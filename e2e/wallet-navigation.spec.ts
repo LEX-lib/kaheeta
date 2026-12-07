@@ -30,9 +30,9 @@ test.describe("Wallet navigation — desktop", () => {
       "page",
     );
 
-    await navLink(page, "Expenses").click();
-    await expect(page).toHaveURL(/\/wallet\/expenses$/);
-    await expect(navLink(page, "Expenses")).toHaveAttribute(
+    await navLink(page, "Transactions").click();
+    await expect(page).toHaveURL(/\/wallet\/transactions$/);
+    await expect(navLink(page, "Transactions")).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -79,9 +79,12 @@ test.describe("Wallet navigation — desktop", () => {
 
     // Labels are visually hidden, but every link keeps its accessible name.
     await expect(page.locator(".wallet-nav-text").first()).toBeHidden();
-    const expenses = page.getByRole("link", { name: "Expenses", exact: true });
-    await expect(expenses).toBeVisible();
-    await expect(expenses).toHaveAttribute("title", "Expenses");
+    const transactions = page.getByRole("link", {
+      name: "Transactions",
+      exact: true,
+    });
+    await expect(transactions).toBeVisible();
+    await expect(transactions).toHaveAttribute("title", "Transactions");
 
     // Navigation still works from the rail.
     await page.getByRole("link", { name: "Groups", exact: true }).click();
@@ -99,19 +102,19 @@ test.describe("Wallet navigation — desktop", () => {
   test("deep link with an action opens the expense dialog and clears the query", async ({
     page,
   }) => {
-    await page.goto("/wallet/expenses?action=add-expense");
+    await page.goto("/wallet/transactions?action=add-expense");
 
     await expect(page.locator(".p-dialog")).toBeVisible();
-    await expect(page).toHaveURL(/\/wallet\/expenses$/);
+    await expect(page).toHaveURL(/\/wallet\/transactions$/);
   });
 
   test("open-reports deep link selects the Reports sub-tab", async ({ page }) => {
-    await page.goto("/wallet/expenses?action=open-reports");
+    await page.goto("/wallet/transactions?action=open-reports");
 
     await expect(
       page.getByRole("tab", { name: "Reports", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
-    await expect(page).toHaveURL(/\/wallet\/expenses$/);
+    await expect(page).toHaveURL(/\/wallet\/transactions$/);
   });
 
   test("add-vaccination deep link opens its dialog", async ({ page }) => {

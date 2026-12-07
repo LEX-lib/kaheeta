@@ -2,11 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedAuth, stubPocketBase } from "./helpers/pwa";
 
 /**
- * Overview dashboard against deterministic records.
+ * Overview dashboard against deterministic ledger rows.
  *
  * Dates are generated relative to "today" so the current/previous-month math
- * holds whenever the suite runs. The currency formatter is en-PH, so assertions
- * match on the amount digits rather than a fragile ₱ glyph/space combination.
+ * holds whenever the suite runs. Amounts are integer minor units (centavos).
+ * The currency formatter is en-PH, so assertions match on the amount digits
+ * rather than a fragile ₱ glyph/space combination.
  */
 
 type Rec = Record<string, unknown>;
@@ -21,25 +22,55 @@ function monthDate(offset: number, day: number): string {
   return isoDate(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-function expense(
+function transaction(
   id: string,
   date: string,
   category: string,
-  amount: number,
+  amountMinor: number,
   description: string,
+  type: "expense" | "income" | "transfer" = "expense",
 ): Rec {
   return {
     id,
-    collectionId: "wallecx_expenses",
-    collectionName: "wallecx_expenses",
+    collectionId: "kaheeta_transactions",
+    collectionName: "kaheeta_transactions",
     user: "e2e_user",
-    amount,
-    expense_date: date,
+    account: "acc-cash",
+    transfer_account: "",
+    type,
+    amount: amountMinor,
+    currency: "PHP",
     category,
     description,
     notes: "",
+    transaction_date: date,
+    source: "manual",
+    client_id: `client-${id}`,
+    legacy_id: "",
+    deleted_at: "",
     created: `${date} 00:00:00.000Z`,
     updated: `${date} 00:00:00.000Z`,
+  };
+}
+
+function budget(
+  id: string,
+  category: string,
+  amountMinor: number,
+  period: "monthly" | "yearly" = "monthly",
+): Rec {
+  return {
+    id,
+    collectionId: "kaheeta_budgets",
+    collectionName: "kaheeta_budgets",
+    user: "e2e_user",
+    category,
+    period,
+    amount: amountMinor,
+    currency: "PHP",
+    legacy_id: "",
+    created: "2026-01-01 00:00:00.000Z",
+    updated: "2026-01-01 00:00:00.000Z",
   };
 }
 
@@ -56,80 +87,64 @@ function listResponse(items: Rec[]): string {
 async function stubOverview(
   page: Page,
   options: {
-    expenses?: Rec[];
+    transactions?: Rec[];
     budgets?: Rec[];
-    expensesStatus?: number;
+    accounts?: Rec[];
+    transactionsStatus?: number;
   } = {},
 ): Promise<void> {
-  const expenses = options.expenses ?? [];
+  const transactions = options.transactions ?? [];
   const budgets = options.budgets ?? [];
-
-  await page.route(/\/api\/collections\/wallecx_expenses\/records/, (route) => {
-    if (options.expensesStatus && options.expensesStatus !== 200) {
-      return route.fulfill({
-        status: options.expensesStatus,
-        contentType: "application/json",
-        body: JSON.stringify({ status: options.expensesStatus, message: "boom" }),
-      });
-    }
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: listResponse(expenses),
-    });
-  });
+  const accounts = options.accounts ?? [];
 
   await page.route(
-    /\/api\/collections\/wallecx_expense_budgets\/records/,
-    (route) =>
-      route.fulfill({
+    /\/api\/collections\/kaheeta_transactions\/records/,
+    (route) => {
+      if (options.transactionsStatus && options.transactionsStatus !== 200) {
+        return route.fulfill({
+          status: options.transactionsStatus,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: options.transactionsStatus,
+            message: "boom",
+          }),
+        });
+      }
+      return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: listResponse(budgets),
-      }),
+        body: listResponse(transactions),
+      });
+    },
+  );
+
+  await page.route(/\/api\/collections\/kaheeta_budgets\/records/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: listResponse(budgets),
+    }),
+  );
+
+  await page.route(/\/api\/collections\/kaheeta_accounts\/records/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: listResponse(accounts),
+    }),
   );
 }
 
 const CURRENT_DAY = 10;
 const PREVIOUS_DAY = 20;
 
-const SEED_EXPENSES = [
-  expense(
-    "x1",
-    monthDate(0, 5),
-    "Food",
-    100,
-    "Groceries",
-  ),
-  expense(
-    "x2",
-    monthDate(0, CURRENT_DAY),
-    "Transport",
-    50,
-    "Bus pass",
-  ),
-  expense(
-    "x3",
-    monthDate(-1, PREVIOUS_DAY),
-    "Food",
-    80,
-    "Dinner",
-  ),
+const SEED_TRANSACTIONS = [
+  transaction("x1", monthDate(0, 5), "Food", 10_000, "Groceries"),
+  transaction("x2", monthDate(0, CURRENT_DAY), "Transport", 5_000, "Bus pass"),
+  transaction("x3", monthDate(-1, PREVIOUS_DAY), "Food", 8_000, "Dinner"),
 ];
 
-const SEED_BUDGETS = [
-  {
-    id: "b1",
-    collectionId: "wallecx_expense_budgets",
-    collectionName: "wallecx_expense_budgets",
-    user: "e2e_user",
-    category: "Food",
-    budget_type: "monthly",
-    amount: 200,
-    created: "2026-01-01 00:00:00.000Z",
-    updated: "2026-01-01 00:00:00.000Z",
-  },
-];
+const SEED_BUDGETS = [budget("b1", "Food", 20_000)];
 
 async function boot(page: Page): Promise<void> {
   await seedAuth(page);
@@ -145,7 +160,10 @@ test.describe("Wallet overview", () => {
   test("shows month spend, delta, budget remaining, and recent activity", async ({
     page,
   }) => {
-    await stubOverview(page, { expenses: SEED_EXPENSES, budgets: SEED_BUDGETS });
+    await stubOverview(page, {
+      transactions: SEED_TRANSACTIONS,
+      budgets: SEED_BUDGETS,
+    });
     await page.goto("/wallet");
 
     const spendCard = page
@@ -168,31 +186,19 @@ test.describe("Wallet overview", () => {
     await expect(page.locator(".trend-body canvas")).toBeVisible();
   });
 
-  test("empty state prompts the first expense", async ({ page }) => {
-    await stubOverview(page, { expenses: [], budgets: [] });
+  test("empty state prompts the first transaction", async ({ page }) => {
+    await stubOverview(page, { transactions: [], budgets: [] });
     await page.goto("/wallet");
 
-    await expect(page.getByText("No expenses yet")).toBeVisible();
+    await expect(page.getByText("No transactions yet")).toBeVisible();
     await expect(page.getByText("No budget set")).toBeVisible();
     await expect(page.getByText("Set up a budget in Reports")).toBeVisible();
   });
 
   test("over-budget state is flagged on the budget card", async ({ page }) => {
     await stubOverview(page, {
-      expenses: SEED_EXPENSES,
-      budgets: [
-        {
-          id: "b-small",
-          collectionId: "wallecx_expense_budgets",
-          collectionName: "wallecx_expense_budgets",
-          user: "e2e_user",
-          category: "Food",
-          budget_type: "monthly",
-          amount: 50,
-          created: "2026-01-01 00:00:00.000Z",
-          updated: "2026-01-01 00:00:00.000Z",
-        },
-      ],
+      transactions: SEED_TRANSACTIONS,
+      budgets: [budget("b-small", "Food", 5_000)],
     });
     await page.goto("/wallet");
 
@@ -206,7 +212,7 @@ test.describe("Wallet overview", () => {
   });
 
   test("a failed fetch shows an error with Retry", async ({ page }) => {
-    await stubOverview(page, { expensesStatus: 500 });
+    await stubOverview(page, { transactionsStatus: 500 });
     await page.goto("/wallet");
 
     await expect(page.getByRole("alert")).toContainText(
@@ -215,8 +221,8 @@ test.describe("Wallet overview", () => {
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   });
 
-  test("quick action opens the expense dialog", async ({ page }) => {
-    await stubOverview(page, { expenses: [], budgets: [] });
+  test("quick action opens the transaction dialog", async ({ page }) => {
+    await stubOverview(page, { transactions: [], budgets: [] });
     await page.goto("/wallet");
 
     await page
@@ -224,7 +230,7 @@ test.describe("Wallet overview", () => {
       .filter({ hasText: "Add expense" })
       .click();
 
-    await expect(page).toHaveURL(/\/wallet\/expenses$/);
+    await expect(page).toHaveURL(/\/wallet\/transactions$/);
     await expect(page.locator(".p-dialog")).toBeVisible();
   });
 
@@ -234,7 +240,10 @@ test.describe("Wallet overview", () => {
     await page.addInitScript(() =>
       localStorage.setItem("kaheeta:theme", "dark"),
     );
-    await stubOverview(page, { expenses: SEED_EXPENSES, budgets: SEED_BUDGETS });
+    await stubOverview(page, {
+      transactions: SEED_TRANSACTIONS,
+      budgets: SEED_BUDGETS,
+    });
     await page.goto("/wallet");
 
     const bg = await page
