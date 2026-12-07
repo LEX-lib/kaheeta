@@ -2,6 +2,20 @@
 
 @custom-variant dark (&:where(.my-app-dark, .my-app-dark *));
 
+:root {
+  /* Keep in sync with the rendered KaheetaNavBar height (padding + tallest
+   * child). Mobile shows the 44px wallet hamburger (61px total); desktop uses
+   * the shorter profile trigger (57px). Used to offset the sticky wallet
+   * sidebar and mobile section toolbars below the navbar. */
+  --kaheeta-navbar-height: calc(61px + env(safe-area-inset-top));
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --kaheeta-navbar-height: calc(57px + env(safe-area-inset-top));
+  }
+}
+
 @theme {
   /* Brand core */
   --color-brand-primary: #002244;

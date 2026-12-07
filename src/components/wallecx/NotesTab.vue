@@ -42,7 +42,7 @@ const showManage = ref(false)
 const manageRecord = ref<Note | null>(null)
 const searchQuery = ref('')
 
-// Top-level await drives Suspense fallback in WallecxApp
+// Top-level await drives the Suspense fallback in WalletLayout
 try {
   const rawNotes = await instrumentedGetFullList<Note>('kaheeta_notes', {
     sort: '-updated',

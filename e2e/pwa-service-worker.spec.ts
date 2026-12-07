@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { seedAuth, stubPocketBase } from "./helpers/pwa";
 
 /**
- * The SW is registered via `useRegisterSW` inside WallecxApp.vue (not injected
+ * The SW is registered via `useRegisterSW` inside WalletLayout.vue (not injected
  * globally — injectRegister is left at its default and the virtual register
  * module is imported), so registration only happens once /wallet mounts.
  * These tests therefore seed auth and visit /wallet.

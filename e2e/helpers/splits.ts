@@ -85,8 +85,20 @@ export async function mockSplitsApi(
     ...s,
   }));
 
-  const listBody = (items: Rec[]): string =>
-    JSON.stringify({ page: 1, perPage: 200, totalItems: items.length, totalPages: 1, items });
+  const listBody = (items: Rec[], url = "http://localhost/"): string => {
+    const params = new URL(url).searchParams;
+    const page = Math.max(1, Number(params.get("page") ?? 1));
+    const perPage = Math.max(1, Number(params.get("perPage") ?? 200));
+    const start = (page - 1) * perPage;
+    const slice = items.slice(start, start + perPage);
+    return JSON.stringify({
+      page,
+      perPage,
+      totalItems: items.length,
+      totalPages: Math.max(1, Math.ceil(items.length / perPage)),
+      items: slice,
+    });
+  };
   const json = (route: import("@playwright/test").Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -94,18 +106,34 @@ export async function mockSplitsApi(
 
   // --- Collection list reads ---
   await page.route(/\/api\/collections\/kaheeta_groups\/records(\?|$)/, (r) =>
-    r.fulfill({ status: 200, contentType: "application/json", body: listBody(groups) }),
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: listBody(groups, r.request().url()),
+    }),
   );
   await page.route(/\/api\/collections\/kaheeta_group_members\/records(\?|$)/, (r) =>
-    r.fulfill({ status: 200, contentType: "application/json", body: listBody(members) }),
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: listBody(members, r.request().url()),
+    }),
   );
   await page.route(/\/api\/collections\/kaheeta_split_expenses\/records(\?|$)/, (r) =>
-    r.fulfill({ status: 200, contentType: "application/json", body: listBody(liveExpenses()) }),
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: listBody(liveExpenses(), r.request().url()),
+    }),
   );
   await page.route(/\/api\/collections\/kaheeta_split_shares\/records(\?|$)/, (r) => {
     const liveIds = new Set(liveExpenses().map((e) => e.id));
     const live = shares.filter((s) => liveIds.has(s.expense));
-    return r.fulfill({ status: 200, contentType: "application/json", body: listBody(live) });
+    return r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: listBody(live, r.request().url()),
+    });
   });
 
   const validateShares = async (

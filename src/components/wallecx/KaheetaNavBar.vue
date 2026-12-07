@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import { useTheme } from "@/composables/useTheme";
 import { useAuthStore } from "@/stores/auth";
 import { useProfileMenu } from "@/composables/useProfileMenu";
+import { useWalletNav } from "@/composables/useWalletNav";
 import type Menu from "primevue/menu";
 
 // The single app-wide navbar (landing, login, wallet). `showLogin` is set false
@@ -11,8 +13,14 @@ withDefaults(defineProps<{ showLogin?: boolean }>(), { showLogin: true });
 
 const { theme, toggle } = useTheme();
 const auth = useAuthStore();
+const route = useRoute();
 const { displayName, userInitials, profileMenuItems } = useProfileMenu();
+const { isSidebarOpen, toggleSidebar } = useWalletNav();
 const menuRef = ref<InstanceType<typeof Menu> | null>(null);
+
+// Wallet sections get a wider navbar (matches the 1400px shell) and a
+// hamburger that opens the mobile navigation drawer below the lg breakpoint.
+const isWalletRoute = computed(() => route.path.startsWith("/wallet"));
 
 const LOGIN = { name: "login", query: { redirect: "/wallet" } } as const;
 </script>
@@ -26,11 +34,25 @@ const LOGIN = { name: "login", query: { redirect: "/wallet" } } as const;
       paddingRight: 'env(safe-area-inset-right)',
     }"
   >
-    <div class="kaheeta-navbar-inner">
-      <RouterLink to="/" class="kaheeta-brand" aria-label="Kaheeta home">
-        <img src="/kaheeta-logo.svg" alt="" width="28" height="28" />
-        <span class="kaheeta-brand-name">Kaheeta</span>
-      </RouterLink>
+    <div class="kaheeta-navbar-inner" :class="{ 'is-wide': isWalletRoute }">
+      <div class="kaheeta-navbar-left">
+        <button
+          v-if="isWalletRoute"
+          type="button"
+          class="nav-hamburger"
+          aria-label="Open wallet navigation"
+          aria-controls="wallet-nav-drawer"
+          :aria-expanded="isSidebarOpen"
+          @click="toggleSidebar"
+        >
+          <iconify-icon icon="mdi:menu" width="22" height="22" aria-hidden="true"></iconify-icon>
+        </button>
+
+        <RouterLink to="/" class="kaheeta-brand" aria-label="Kaheeta home">
+          <img src="/kaheeta-logo.svg" alt="" width="28" height="28" />
+          <span class="kaheeta-brand-name">Kaheeta</span>
+        </RouterLink>
+      </div>
 
       <div class="kaheeta-navbar-actions">
         <!-- Theme toggle is always visible in the navbar, in every auth state. -->
@@ -99,6 +121,48 @@ const LOGIN = { name: "login", query: { redirect: "/wallet" } } as const;
   max-width: 1100px;
   margin: 0 auto;
   padding: 0.5rem 0.75rem;
+}
+
+.kaheeta-navbar-inner.is-wide {
+  max-width: 1400px;
+}
+
+.kaheeta-navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+/* Wallet-only, below the lg breakpoint (where the sidebar is hidden). */
+.nav-hamburger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--color-typo-heading, #0d1117);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.nav-hamburger:hover {
+  background: var(--color-surface-card-2);
+}
+
+.nav-hamburger:focus-visible {
+  outline: 2px solid var(--color-brand-accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
+  .nav-hamburger {
+    display: none;
+  }
 }
 
 .kaheeta-brand {
