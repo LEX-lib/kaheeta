@@ -5,6 +5,7 @@ import {
   accountBalance,
   assetTotalByCurrency,
   creditAvailable,
+  isAccountReferenced,
   liabilityTotalByCurrency,
   netWorthByCurrency,
   transactionEffect,
@@ -149,6 +150,27 @@ describe('asset and liability totals', () => {
     // abs(-320000 + 50000) = 270000, not abs(-320000) + abs(50000) = 370000.
     expect(liabilityTotalByCurrency(accounts).PHP).toBe(270000)
     expect(netWorthByCurrency(accounts)).toEqual({ PHP: -270000 })
+  })
+})
+
+describe('isAccountReferenced', () => {
+  it('matches the source and transfer destination', () => {
+    const txs = [
+      makeTx({ account: 'acc', type: 'expense', amount: 100 }),
+      makeTx({ account: 'other', transfer_account: 'acc', type: 'transfer', amount: 50 }),
+    ]
+    expect(isAccountReferenced('acc', txs)).toBe(true)
+    expect(isAccountReferenced('other', txs)).toBe(true)
+    expect(isAccountReferenced('missing', txs)).toBe(false)
+  })
+
+  it('still matches soft-deleted rows (PocketBase blocks the delete)', () => {
+    const txs = [makeTx({ account: 'acc', amount: 100, deleted_at: '2026-01-01' })]
+    expect(isAccountReferenced('acc', txs)).toBe(true)
+  })
+
+  it('returns false for an empty ledger', () => {
+    expect(isAccountReferenced('acc', [])).toBe(false)
   })
 })
 

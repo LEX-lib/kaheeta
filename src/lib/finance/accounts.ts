@@ -76,6 +76,20 @@ export function liabilityTotalByCurrency(
   return totals
 }
 
+/**
+ * True when any ledger row references the account (as source or transfer
+ * destination). Soft-deleted rows count: PocketBase still refuses to delete a
+ * relation that any record points at.
+ */
+export function isAccountReferenced(
+  accountId: string,
+  transactions: BalanceEffect[] = [],
+): boolean {
+  return transactions.some(
+    (tx) => tx.account === accountId || tx.transfer_account === accountId,
+  )
+}
+
 /** Available credit given an already-computed signed balance. */
 export function creditAvailableFromBalance(
   account: FinanceAccount,
