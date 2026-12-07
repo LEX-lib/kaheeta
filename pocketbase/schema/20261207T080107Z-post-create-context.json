@@ -1,0 +1,31 @@
+{
+  "captureNote": "Context exported immediately after the Phase 3 collection creates; no existing collection other than kaheeta_user_settings was modified. The authoritative pre-change artifact is the kaheeta-phase-3-pre.zip backup.",
+  "capturedAt": "2026-12-07T08:01:07Z",
+  "purpose": "Context exported immediately after the Phase 3 collection creates. The authoritative pre-change artifact is the kaheeta-phase-3-pre.zip backup.",
+  "collections": {
+    "kaheeta_user_settings": {
+      "id": "pbc_1210438096",
+      "name": "kaheeta_user_settings",
+      "type": "base",
+      "listRule": "user = @request.auth.id",
+      "viewRule": "user = @request.auth.id",
+      "createRule": "user = @request.auth.id",
+      "updateRule": "user = @request.auth.id",
+      "deleteRule": null,
+      "fields": [
+        "id",
+        "user",
+        "note_encryption_salt",
+        "created",
+        "updated"
+      ],
+      "indexes": []
+    },
+    "kaheeta_accounts": {
+      "id": "pbc_83734518",
+      "name": "kaheeta_accounts",
+      "type": "base",
+      "note": "Relation target for kaheeta_transactions; unchanged in Phase 3."
+    }
+  }
+}
