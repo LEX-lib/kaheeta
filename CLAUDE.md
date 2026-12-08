@@ -35,6 +35,7 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
   - `/wallet/transactions` (`wallet-transactions`) → `finance/TransactionsView.vue` (List + Reports sub-tabs)
   - `/wallet/budgets` (`wallet-budgets`) → `finance/BudgetsView.vue`
   - `/wallet/forecast` (`wallet-forecast`) → `finance/ForecastView.vue` (forecast + recurring rules)
+  - `/wallet/insights` (`wallet-insights`) → `finance/InsightsView.vue` (net-worth history)
   - `/wallet/expenses` → redirects to `/wallet/transactions` (legacy bookmarks keep working)
   - `/wallet/vaccinations` (`wallet-vaccinations`) → `wallecx/VaccinationsTab.vue`
   - `/wallet/memberships` (`wallet-memberships`) → `wallecx/MembershipsTab.vue`
@@ -78,6 +79,7 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 - `src/lib/finance/recurringAutoPost.ts` + `composables/useRecurringAutoPost.ts` post due rules once per session. `client_id = recurring-<ruleId>-<YYYY-MM-DD>` and the unique `(user, client_id)` index make it idempotent across tabs/reloads. A rule is advanced (`next_date`, `last_posted_date`, and `active = false` past `end_date`) only after every due occurrence was created — a failure leaves it untouched so the next launch retries.
 - `kaheeta_transactions.source` is now `manual | import | recurring`; only auto-post writes `recurring`.
 - `/wallet/forecast` (`wallet-forecast`) renders the 30/60/90-day projection, safe-to-spend, upcoming bills, and the recurring-rule CRUD. The Overview surfaces a self-contained forecast summary whose errors never block the rest of the dashboard.
+- `/wallet/insights` (`wallet-insights`) renders net-worth history: `src/lib/finance/netWorthHistory.ts` builds one monthly series per currency (never summed) by sweeping the ledger once, oldest point first. History starts at the earliest non-archived account's `created` month, older-dated transactions fold into the first point, and future-dated rows fold into the last point so the chart's final value matches the Overview (which counts every non-deleted row). Archived accounts are excluded so the last point equals the Overview net-worth figure. `liabilities` is the sum of credit balances clamped at zero (an overpaid card is an asset, not a negative liability) and `assets = net + liabilities`, so the three figures always reconcile.
 
 ## The "wallecx" vs "kaheeta" boundary (read before renaming anything)
 
