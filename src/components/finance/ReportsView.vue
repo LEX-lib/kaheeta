@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { useMediaQuery } from '@vueuse/core'
+import { useRouter } from 'vue-router'
 import { pb } from '@/lib/pocketbase'
 import { instrumentedGetFullList } from '@/lib/pocketbase/perfInstrument'
-import { useToast } from '@/composables/useToast'
 import { useChartTheme } from '@/composables/useChartTheme'
 import { formatMinorUnits } from '@/lib/finance/money'
 import {
@@ -15,12 +15,10 @@ import {
 import { formatPeriodLabel, getPeriodRange, type Period } from '@/lib/wallecx/period'
 import type { FinanceAccount } from '@/types/finance/accounts/types'
 import type { BudgetPeriod, FinanceBudget } from '@/types/finance/budgets/types'
-import type { FinanceCategory } from '@/types/finance/categories/types'
 import type { FinanceTransaction } from '@/types/finance/transactions/types'
 import WallecxSkeleton from '@/components/wallecx/WallecxSkeleton.vue'
-import ManageBudget from './ManageBudget.vue'
 
-const toast = useToast()
+const router = useRouter()
 
 // --- Period ---------------------------------------------------------------
 
@@ -57,10 +55,8 @@ watch(period, (next) => {
 const transactions = ref<FinanceTransaction[]>([])
 const budgets = ref<FinanceBudget[]>([])
 const accounts = ref<FinanceAccount[]>([])
-const categories = ref<FinanceCategory[]>([])
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-let categoriesLoaded = false
 
 /**
  * The fetch window has to cover more than the selected range:
@@ -136,34 +132,6 @@ async function load(): Promise<void> {
   }
 
   isLoading.value = false
-  void loadCategories()
-}
-
-async function loadBudgets(): Promise<void> {
-  try {
-    budgets.value = await instrumentedGetFullList<FinanceBudget>('kaheeta_budgets', {
-      requestKey: 'reports-budgets',
-    })
-  } catch (e: unknown) {
-    console.error('ReportsView: budgets reload failed', e)
-    toast.error('Budgets saved, but the list could not refresh. Reload to see changes.')
-  }
-}
-
-async function loadCategories(): Promise<void> {
-  if (categoriesLoaded) return
-  try {
-    categories.value = await instrumentedGetFullList<FinanceCategory>('kaheeta_categories', {
-      filter: pb.filter('kind = "expense" && archived = false'),
-      sort: 'name',
-      requestKey: 'reports-categories',
-    })
-    categoriesLoaded = true
-  } catch (e: unknown) {
-    // Category suggestions are non-critical: the budget editor still accepts
-    // free-text categories.
-    console.warn('ReportsView: category load failed', e)
-  }
 }
 
 watch(
@@ -337,9 +305,6 @@ function formatShare(share: number): string {
 
 // --- Budgets --------------------------------------------------------------
 
-const showManageBudget = ref(false)
-const manageRecord = ref<FinanceBudget | null>(null)
-
 function budgetPercent(entry: BudgetProgressEntry): number {
   if (entry.budget <= 0) return entry.spent > 0 ? 100 : 0
   return Math.min(100, (entry.spent / entry.budget) * 100)
@@ -355,29 +320,9 @@ function budgetPeriodLabel(value: BudgetPeriod): string {
   return value === 'yearly' ? 'Yearly' : 'Monthly'
 }
 
-function openAddBudget(): void {
-  manageRecord.value = null
-  showManageBudget.value = true
-}
-
-function openEditBudget(entry: BudgetProgressEntry): void {
-  const found = currencyBudgets.value.find(
-    (budget) => budget.category === entry.category && budget.period === entry.period,
-  )
-  if (!found) {
-    toast.error('Budget not found. Refresh and try again.')
-    return
-  }
-  manageRecord.value = found
-  showManageBudget.value = true
-}
-
-function onBudgetSaved(): void {
-  void loadBudgets()
-}
-
-function onBudgetDeleted(): void {
-  void loadBudgets()
+/** Budgets are edited on `/wallet/budgets`; this tab only reports progress. */
+function openBudgets(): void {
+  void router.push({ name: 'wallet-budgets' })
 }
 </script>
 
@@ -533,17 +478,27 @@ function onBudgetDeleted(): void {
             </p>
           </div>
           <Button
-            label="Add budget"
-            icon="pi pi-plus"
+            label="Manage budgets"
+            icon="pi pi-arrow-right"
+            icon-pos="right"
             size="small"
+            severity="secondary"
+            outlined
             class="min-h-[44px]"
-            @click="openAddBudget"
+            @click="openBudgets"
           />
         </header>
 
         <div v-if="report.budgetProgress.length === 0" class="budget-empty">
           <p class="budget-empty-title">No budgets yet.</p>
           <p class="budget-empty-copy">Add one to track a category against its limit.</p>
+          <Button
+            label="Set up a budget"
+            icon="pi pi-plus"
+            size="small"
+            class="min-h-[44px]"
+            @click="openBudgets"
+          />
         </div>
 
         <ul v-else class="budget-list">
@@ -557,14 +512,6 @@ function onBudgetDeleted(): void {
                 <span class="budget-category">{{ entry.category }}</span>
                 <span class="budget-badge">{{ budgetPeriodLabel(entry.period) }}</span>
               </div>
-              <Button
-                icon="pi pi-pencil"
-                text
-                rounded
-                class="budget-edit"
-                :aria-label="`Edit ${entry.category} budget`"
-                @click="openEditBudget(entry)"
-              />
             </div>
 
             <div
@@ -594,15 +541,6 @@ function onBudgetDeleted(): void {
         </ul>
       </section>
     </template>
-
-    <ManageBudget
-      v-model:visible="showManageBudget"
-      v-model:record="manageRecord"
-      :categories="categories"
-      :currency="primaryCurrency"
-      @saved="onBudgetSaved"
-      @deleted="onBudgetDeleted"
-    />
   </div>
 </template>
 
@@ -887,12 +825,6 @@ function onBudgetDeleted(): void {
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--color-typo-muted);
-}
-
-.budget-edit {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
 }
 
 .budget-bar {

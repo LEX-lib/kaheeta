@@ -192,7 +192,7 @@ test.describe("Wallet overview", () => {
 
     await expect(page.getByText("No transactions yet")).toBeVisible();
     await expect(page.getByText("No budget set")).toBeVisible();
-    await expect(page.getByText("Set up a budget in Reports")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Set up a budget", exact: true })).toBeVisible();
   });
 
   test("over-budget state is flagged on the budget card", async ({ page }) => {

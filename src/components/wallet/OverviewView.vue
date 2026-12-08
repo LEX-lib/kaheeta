@@ -22,6 +22,7 @@ import { useGroupBalances } from '@/composables/useGroupBalances'
 import type { FinanceTransaction } from '@/types/finance/transactions/types'
 import type { FinanceBudget } from '@/types/finance/budgets/types'
 import type { FinanceAccount } from '@/types/finance/accounts/types'
+import type { FinanceRecurringRule } from '@/types/finance/recurring/types'
 import WallecxSkeleton from '@/components/wallecx/WallecxSkeleton.vue'
 import OverviewStatCard from './OverviewStatCard.vue'
 import SpendTrendChart from './SpendTrendChart.vue'
@@ -30,6 +31,7 @@ import QuickActions from './QuickActions.vue'
 import NetWorthCard from './NetWorthCard.vue'
 import AccountsStrip from './AccountsStrip.vue'
 import GroupBalancesCard from './GroupBalancesCard.vue'
+import ForecastSummary from './ForecastSummary.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -47,6 +49,12 @@ const error = ref<string | null>(null)
 const accounts = ref<FinanceAccount[]>([])
 const accountsLoading = ref(true)
 const accountsError = ref<string | null>(null)
+
+// Recurring rules load independently too: a forecast failure must not blank the
+// dashboard stats.
+const recurringRules = ref<FinanceRecurringRule[]>([])
+const recurringLoading = ref(true)
+const recurringError = ref<string | null>(null)
 
 // The dashboard shows one display currency (never summed across currencies).
 const displayCurrency = computed(() => pickOverviewCurrency(transactions.value, budgets.value))
@@ -270,17 +278,36 @@ async function loadAccounts(): Promise<void> {
   }
 }
 
+async function loadRecurringRules(): Promise<void> {
+  recurringLoading.value = true
+  recurringError.value = null
+
+  try {
+    recurringRules.value = await instrumentedGetFullList<FinanceRecurringRule>(
+      'kaheeta_recurring_transactions',
+      { sort: 'next_date,created', requestKey: 'overview-recurring-rules' },
+    )
+  } catch (err) {
+    console.error('OverviewView: recurring rules load failed', err)
+    recurringError.value = "Couldn't load your recurring items."
+    recurringRules.value = []
+  } finally {
+    recurringLoading.value = false
+  }
+}
+
 function addExpense(): void {
   void router.push({ name: 'wallet-transactions', query: { action: 'add-expense' } })
 }
 
-function openReports(): void {
-  void router.push({ name: 'wallet-transactions', query: { action: 'open-reports' } })
+function openBudgets(): void {
+  void router.push({ name: 'wallet-budgets' })
 }
 
 onMounted(() => {
   void load()
   void loadAccounts()
+  void loadRecurringRules()
   void reloadGroupBalances()
 })
 </script>
@@ -352,8 +379,8 @@ onMounted(() => {
               :style="{ width: `${budgetProgress}%` }"
             ></span>
           </div>
-          <button v-else type="button" class="budget-cta" @click="openReports">
-            Set up a budget in Reports
+          <button v-else type="button" class="budget-cta" @click="openBudgets">
+            Set up a budget
           </button>
         </OverviewStatCard>
 
@@ -375,6 +402,16 @@ onMounted(() => {
         <SpendTrendChart :points="summary.trend" :currency="displayCurrency" />
         <RecentActivityList :items="summary.recent" />
       </div>
+
+      <ForecastSummary
+        :accounts="accounts"
+        :transactions="transactions"
+        :rules="recurringRules"
+        :currency="displayCurrency"
+        :is-loading="recurringLoading"
+        :error="recurringError"
+        @retry="loadRecurringRules"
+      />
 
       <QuickActions />
     </template>

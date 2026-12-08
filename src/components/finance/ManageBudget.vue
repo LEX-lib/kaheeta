@@ -41,7 +41,7 @@ const dialogHeader = computed(() => (isEditMode.value ? 'Edit budget' : 'Add bud
 const category = ref('')
 const period = ref<BudgetPeriod>('monthly')
 const amount = ref('')
-const currency = ref('PHP')
+const budgetCurrency = ref('PHP')
 
 // Field errors
 const categoryError = ref('')
@@ -86,12 +86,12 @@ function populateForm(rec: FinanceBudget | null): void {
     category.value = rec.category
     period.value = rec.period === 'yearly' ? 'yearly' : 'monthly'
     amount.value = (rec.amount / 100).toFixed(2)
-    currency.value = (rec.currency || 'PHP').toUpperCase()
+    budgetCurrency.value = (rec.currency || 'PHP').toUpperCase()
   } else {
     category.value = ''
     period.value = 'monthly'
     amount.value = ''
-    currency.value = (props.currency || 'PHP').toUpperCase()
+    budgetCurrency.value = (props.currency || 'PHP').toUpperCase()
   }
 }
 
@@ -119,7 +119,7 @@ watch(visible, (isOpen) => {
     category: category.value,
     period: period.value,
     amount: amount.value,
-    currency: currency.value,
+    currency: budgetCurrency.value,
   }
 })
 
@@ -129,14 +129,14 @@ const isDirty = computed<boolean>(() => {
     category.value !== snapshot.value.category ||
     period.value !== snapshot.value.period ||
     amount.value !== snapshot.value.amount ||
-    currency.value !== snapshot.value.currency
+    budgetCurrency.value !== snapshot.value.currency
   )
 })
 
 // Schema requires an uppercase 3-letter ISO code.
-watch(currency, (value) => {
+watch(budgetCurrency, (value) => {
   const upper = value.toUpperCase()
-  if (upper !== value) currency.value = upper
+  if (upper !== value) budgetCurrency.value = upper
 })
 
 function onCancel(): void {
@@ -201,7 +201,7 @@ async function onSubmit(): Promise<void> {
   clearErrors()
 
   const trimmedCategory = category.value.trim()
-  const currencyCode = currency.value.trim().toUpperCase()
+  const currencyCode = budgetCurrency.value.trim().toUpperCase()
   const parsedAmount = parseAmountToMinor(amount.value)
   const amountValid = parsedAmount !== null && parsedAmount > 0
   const periodValid = period.value === 'monthly' || period.value === 'yearly'
@@ -422,7 +422,7 @@ function onDelete(): void {
         </label>
         <InputText
           id="budget-currency"
-          v-model="currency"
+          v-model="budgetCurrency"
           fluid
           maxlength="3"
           :disabled="isSaving"

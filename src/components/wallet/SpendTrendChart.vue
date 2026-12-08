@@ -100,23 +100,25 @@ const chartOptions = computed(() => ({
       />
     </div>
 
-    <table class="sr-only">
-      <caption>
-        Six month spending trend
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Month</th>
-          <th scope="col">Total spent</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="point in points" :key="point.key">
-          <th scope="row">{{ point.label }}</th>
-          <td>{{ formatMinorUnits(point.total, props.currency) }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="sr-only">
+      <table>
+        <caption>
+          Six month spending trend
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col">Total spent</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="point in points" :key="point.key">
+            <th scope="row">{{ point.label }}</th>
+            <td>{{ formatMinorUnits(point.total, props.currency) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>
 

@@ -39,6 +39,18 @@ const router = createRouter({
           redirect: { name: "wallet-transactions" },
         },
         {
+          path: "budgets",
+          name: "wallet-budgets",
+          component: () => import("@/components/finance/BudgetsView.vue"),
+          meta: { skeleton: "overview" },
+        },
+        {
+          path: "forecast",
+          name: "wallet-forecast",
+          component: () => import("@/components/finance/ForecastView.vue"),
+          meta: { skeleton: "overview" },
+        },
+        {
           path: "vaccinations",
           name: "wallet-vaccinations",
           component: () => import("@/components/wallecx/VaccinationsTab.vue"),
