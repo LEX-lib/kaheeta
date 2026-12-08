@@ -34,7 +34,18 @@ const {
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
 // Status colors are theme-independent (see base.css), so one read is enough.
-const zeroLineColor = readStatusColor('--color-status-error')
+// It can still be empty if this lazy route mounts before the stylesheet is
+// applied, so every chart color is normalised through `safeColor()`.
+const zeroLineToken = readStatusColor('--color-status-error')
+
+/** Chart.js throws if a color string is empty (e.g. addColorStop('')). */
+const FALLBACK_LINE_COLOR = '#002244'
+const FALLBACK_ZERO_COLOR = '#b3261e'
+
+function safeColor(value: string | undefined, fallback = FALLBACK_LINE_COLOR): string {
+  const trimmed = value?.trim() ?? ''
+  return trimmed === '' ? fallback : trimmed
+}
 
 function readStatusColor(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -75,7 +86,7 @@ const ariaLabel = computed(() => {
 
 /** Turn a theme color token into an rgba() string for the area fill. */
 function withAlpha(color: string, alpha: number): string {
-  const value = color.trim()
+  const value = safeColor(color)
 
   if (value.startsWith('#')) {
     const hex = value.slice(1)
@@ -111,8 +122,8 @@ interface ScriptableChartContext {
 const chartData = computed(() => {
   const lineColor =
     props.metric === 'liquid'
-      ? (paletteColors.value[3] ?? axisColor.value)
-      : (paletteColors.value[1] ?? axisColor.value)
+      ? safeColor(paletteColors.value[3] || axisColor.value)
+      : safeColor(paletteColors.value[1] || axisColor.value)
   const data = values.value
 
   const datasets: Array<Record<string, unknown>> = [
@@ -143,7 +154,7 @@ const chartData = computed(() => {
     datasets.push({
       label: 'Zero',
       data: data.map(() => 0),
-      borderColor: zeroLineColor,
+      borderColor: safeColor(zeroLineToken, FALLBACK_ZERO_COLOR),
       borderDash: [6, 4],
       borderWidth: 1,
       pointRadius: 0,
@@ -154,7 +165,7 @@ const chartData = computed(() => {
 
   // Mark today (the first projected day) with a single highlighted point.
   if (data.length > 0) {
-    const todayColor = paletteColors.value[3] ?? axisColor.value
+    const todayColor = safeColor(paletteColors.value[3] || axisColor.value)
     datasets.push({
       label: 'Today',
       data: data.map((value, index) => (index === 0 ? value : null)),
@@ -249,23 +260,25 @@ const chartOptions = computed(() => ({
       />
     </div>
 
-    <table class="sr-only">
-      <caption>
-        {{ ariaLabel }}
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">{{ metricLabel }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="day in days" :key="day.date">
-          <th scope="row">{{ dayjs(day.date).format('D MMM YYYY') }}</th>
-          <td>{{ formatMinorUnits(metric === 'liquid' ? day.liquid : day.netWorth, currency) }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="sr-only">
+      <table>
+        <caption>
+          {{ ariaLabel }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">{{ metricLabel }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="day in days" :key="day.date">
+            <th scope="row">{{ dayjs(day.date).format('D MMM YYYY') }}</th>
+            <td>{{ formatMinorUnits(metric === 'liquid' ? day.liquid : day.netWorth, currency) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>
 

@@ -135,12 +135,14 @@ const ordered = computed(() =>
         </span>
 
         <div class="recurring-actions">
-          <ToggleSwitch
-            :model-value="rule.active !== false"
-            :input-id="`recurring-active-${rule.id}`"
-            :aria-label="`${rule.active === false ? 'Resume' : 'Pause'} ${rule.description}`"
-            @update:model-value="$emit('toggle', rule)"
-          />
+          <span class="recurring-toggle">
+            <ToggleSwitch
+              :model-value="rule.active !== false"
+              :input-id="`recurring-active-${rule.id}`"
+              :aria-label="`${rule.active === false ? 'Resume' : 'Pause'} ${rule.description}`"
+              @update:model-value="$emit('toggle', rule)"
+            />
+          </span>
           <button
             type="button"
             class="recurring-edit"
@@ -295,6 +297,16 @@ const ordered = computed(() =>
   align-items: center;
   gap: 0.25rem;
   flex: 0 0 auto;
+}
+
+/* PrimeVue's switch is 40px wide; the wrapper restores a 44px touch target
+ * without changing the control's visual size. */
+.recurring-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .recurring-edit {

@@ -89,8 +89,12 @@ const upcomingTotal = computed(() =>
 )
 
 const upcomingHelper = computed(() => {
-  if (upcomingWindow.value.length === 0) return 'Nothing due in the next 7 days'
-  return `${formatMinorUnits(upcomingTotal.value, forecastCurrency.value)} in ${upcomingWindow.value.length} item${upcomingWindow.value.length === 1 ? '' : 's'}`
+  const items = upcomingWindow.value
+  if (items.length === 0) return 'Nothing due in the next 7 days'
+  // The amount is already the card value — say when, not repeat the total.
+  const count = `${items.length} bill${items.length === 1 ? '' : 's'}`
+  const next = items[0]?.date
+  return next ? `${count} · next ${dayjs(next).format('D MMM')}` : count
 })
 
 function formatDay(date: string): string {

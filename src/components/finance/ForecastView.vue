@@ -281,7 +281,12 @@ onMounted(() => {
           Projected balances from your recurring items and scheduled transactions.
         </p>
       </div>
-      <Button label="Add recurring" icon="pi pi-plus" @click="openAdd" />
+      <Button
+        v-if="hasActiveAccounts"
+        label="Add recurring"
+        icon="pi pi-plus"
+        @click="openAdd"
+      />
     </header>
 
     <WallecxSkeleton v-if="isLoading" variant="overview" />
