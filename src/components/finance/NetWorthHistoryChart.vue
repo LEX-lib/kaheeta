@@ -100,7 +100,7 @@ const lastMonth = computed(() => {
 
 const ariaLabel = computed(() => {
   if (!hasPoints.value) return `${props.currency} net worth history`
-  return `${props.currency} net worth history from ${firstMonth.value} to ${lastMonth.value}`
+  return `${props.currency} net worth history from ${firstMonth.value} to ${lastMonth.value}. Use the left and right arrow keys to inspect each month.`
 })
 
 /**
@@ -196,6 +196,27 @@ function emitIndex(elements: ChartElementLike[] | undefined): void {
   emit('update:selectedIndex', index)
 }
 
+/**
+ * Keyboard equivalent of hovering the chart. The canvas is focusable, so a
+ * keyboard-only user can still inspect every month even though the data table
+ * is screen-reader-only.
+ */
+function onKeydown(event: KeyboardEvent): void {
+  const last = props.points.length - 1
+  if (last < 0) return
+
+  function select(index: number): void {
+    event.preventDefault()
+    const next = Math.min(Math.max(index, 0), last)
+    if (next !== props.selectedIndex) emit('update:selectedIndex', next)
+  }
+
+  if (event.key === 'ArrowLeft') select(props.selectedIndex - 1)
+  else if (event.key === 'ArrowRight') select(props.selectedIndex + 1)
+  else if (event.key === 'Home') select(0)
+  else if (event.key === 'End') select(last)
+}
+
 const chartOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
@@ -284,8 +305,10 @@ const chartOptions = computed(() => ({
         :data="chartData"
         :options="chartOptions"
         role="img"
+        tabindex="0"
         :aria-label="ariaLabel"
         class="w-full h-full"
+        @keydown="onKeydown"
       />
     </div>
 
@@ -335,6 +358,12 @@ const chartOptions = computed(() => ({
   position: relative;
   height: 260px;
   min-width: 0;
+}
+
+.chart-body :deep([role='img']:focus-visible) {
+  outline: 2px solid var(--color-brand-accent);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
 }
 
 .chart-empty {

@@ -70,6 +70,21 @@ const previousPoint = computed(() =>
   selectedIndex.value > 0 ? points.value[selectedIndex.value - 1] ?? null : null,
 )
 
+/**
+ * Announced when the selected month changes (chart hover is pointer-only, but
+ * the keyboard arrows and clicks must be audible).
+ */
+const selectedLiveSummary = computed(() => {
+  const point = selectedPoint.value
+  const active = activeSeries.value
+  if (!point || !active) return ''
+  const month = dayjs(point.date).format('MMMM YYYY')
+  const net = formatMinorUnits(point.net, active.currency)
+  const assets = formatMinorUnits(point.assets, active.currency)
+  const liabilities = formatMinorUnits(point.liabilities, active.currency)
+  return `${month}: net worth ${net}, assets ${assets}, liabilities ${liabilities}.`
+})
+
 const firstPointMonth = computed(() => {
   const first = points.value[0]
   return first ? dayjs(first.date).format('MMMM YYYY') : ''
@@ -232,6 +247,8 @@ onMounted(() => {
         :previous="previousPoint"
         :currency="activeSeries.currency"
       />
+
+      <p class="sr-only" aria-live="polite">{{ selectedLiveSummary }}</p>
 
       <NetWorthHistoryChart
         v-if="points.length > 1"
