@@ -31,13 +31,12 @@ defineEmits<{ retry: [] }>()
         <h2 id="net-worth-title" class="nw-title">Net worth</h2>
         <p class="nw-subtitle">Everything you own, minus what you owe.</p>
       </div>
-      <RouterLink
-        v-if="hasAccounts && !isLoading"
-        :to="{ name: 'wallet-accounts' }"
-        class="nw-link"
-      >
-        Manage accounts
-      </RouterLink>
+      <div v-if="hasAccounts && !isLoading" class="nw-links">
+        <RouterLink :to="{ name: 'wallet-insights' }" class="nw-link">View history</RouterLink>
+        <RouterLink :to="{ name: 'wallet-accounts' }" class="nw-link">
+          Manage accounts
+        </RouterLink>
+      </div>
     </header>
 
     <div v-if="isLoading" class="nw-loading" aria-busy="true" aria-label="Loading net worth">
@@ -135,6 +134,12 @@ defineEmits<{ retry: [] }>()
   margin: 0.125rem 0 0;
   font-size: 0.8125rem;
   color: var(--color-typo-muted);
+}
+
+.nw-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
 }
 
 .nw-link {

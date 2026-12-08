@@ -51,6 +51,12 @@ const router = createRouter({
           meta: { skeleton: "overview" },
         },
         {
+          path: "insights",
+          name: "wallet-insights",
+          component: () => import("@/components/finance/InsightsView.vue"),
+          meta: { skeleton: "overview" },
+        },
+        {
           path: "vaccinations",
           name: "wallet-vaccinations",
           component: () => import("@/components/wallecx/VaccinationsTab.vue"),

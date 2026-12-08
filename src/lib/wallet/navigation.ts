@@ -12,6 +12,7 @@ export type WalletSectionIcon =
   | 'mdi:cash-multiple'
   | 'mdi:piggy-bank-outline'
   | 'mdi:chart-timeline-variant'
+  | 'mdi:chart-areaspline'
   | 'mdi:card-account-details-outline'
   | 'mdi:needle'
   | 'mdi:checkbox-marked-circle-outline'
@@ -45,6 +46,7 @@ export const WALLET_NAV_SECTIONS: WalletNavSection[] = [
         icon: 'mdi:chart-timeline-variant',
         routeName: 'wallet-forecast',
       },
+      { label: 'Insights', icon: 'mdi:chart-areaspline', routeName: 'wallet-insights' },
     ],
   },
   {
