@@ -40,9 +40,9 @@ export default defineConfig({
     // intercept requests the SW serves, and navigating while a route handler is
     // registered intermittently hangs until the test times out. Blocking it also
     // makes the walk assert the thing it exists to assert — the host's SPA
-    // fallback — instead of a cached shell. SW behaviour has its own spec
-    // (`pwa-service-worker.spec.ts`) against a local production build.
-    serviceWorkers: DEPLOYED_BASE_URL ? "block" : "allow",
+    // fallback — instead of a cached shell. Block 7 opts back in with PW_SW=allow
+    // because it has no route handlers and must verify the real SW lifecycle.
+    serviceWorkers: DEPLOYED_BASE_URL && process.env.PW_SW !== "allow" ? "block" : "allow",
   },
   webServer: DEPLOYED_BASE_URL
     ? undefined
