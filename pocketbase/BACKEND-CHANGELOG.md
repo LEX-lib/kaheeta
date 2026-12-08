@@ -123,3 +123,21 @@ Snapshots live in `pocketbase/schema/`. Never edit history; append a new entry.
 - Incidents: the first scripted pass stopped at row 21/21 on a PocketBase `429 Too Many Requests`; the import is idempotent, so a resumed pass skipped 20 and created the last row. No partial or duplicate rows resulted.
 - Rollback: delete `kaheeta_transactions` rows with `legacy_id != ""` (all 21), then `PATCH` the settings record's two flag fields back to `""`. The `Legacy history` account and the five categories may be deleted once no transaction references them. Never delete or modify `wallecx_*` — it is the source archive.
 - Notes: `kaheeta_user_settings` still has **no unique index on `user`**; the client re-reads and updates on 400/409, but adding `CREATE UNIQUE INDEX` remains an open follow-up.
+
+### 2026-12-08 — Phase 3B — unique index on `kaheeta_user_settings.user`
+
+- Tool: `pocketbase.update_collection`
+- Collection: `kaheeta_user_settings` (`pbc_1210438096`)
+- Action: index only. No fields, rules or data changed.
+- Indexes:
+  - added `CREATE UNIQUE INDEX \`idx_user_settings_user\` ON \`kaheeta_user_settings\` (\`user\`)`
+  - previous value was `indexes: []`
+- Backup key: `kaheeta-user-settings-unique-user-pre.zip`
+- Pre snapshot: `pocketbase/schema/20261208T024144Z-pre-user-settings-unique-index.json`
+- Post snapshot: `pocketbase/schema/20261208T024207Z-post-user-settings-unique-index.json`
+- Verification:
+  - `list_records` on `kaheeta_user_settings` returned 4 records with 4 distinct `user` values and zero duplicates before the change, so the index built cleanly.
+  - `get_collection` after the change returns the single index above, with all seven fields and the four rules (`list`/`view`/`create`/`update` = `user = @request.auth.id`, `delete` = `null`) unchanged.
+  - `useNotesCrypto` no longer races two writers into a duplicate salt record; `LegacyImportCard.setImportedFlags` already re-reads and updates on 400/409.
+- Rollback: `update_collection` with `indexes: []`. No data change, so nothing else to undo. Never drop the collection.
+- Notes: `user` is a single-select relation, but PocketBase does not imply uniqueness for relations — this index is what makes "one settings record per user" true. `note_encryption_salt` was not touched.
