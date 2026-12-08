@@ -48,26 +48,28 @@ function jsoncString(key: string): string {
   return match[1];
 }
 
-function envValue(file: string, key: string): string {
-  const text = fs.readFileSync(file, "utf8");
-  const match = new RegExp(`^${key}\\s*=\\s*(\\S+)`, "m").exec(text);
-  if (!match?.[1]) throw new Error(`${key} missing from ${file}`);
-  return match[1].replace(/\/$/, "");
+async function fillSecret(page: Page, selector: string, value: string): Promise<void> {
+  // Injected via evaluate so a failing action can never log the credential.
+  await page.locator(selector).evaluate((element, secret) => {
+    const input = element as HTMLInputElement;
+    input.value = secret;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, value);
 }
 
-const API = envValue(".env.production", "VITE_API_BASE_URL");
-const PB_AUTH_KEY = "pocketbase_auth";
-
-let session: { token: string; record: Record<string, unknown> };
-
-async function seedSession(page: Page): Promise<void> {
-  await page.addInitScript(
-    ([key, value]) => window.localStorage.setItem(key, value),
-    [PB_AUTH_KEY, JSON.stringify({ token: session.token, record: session.record })] as [
-      string,
-      string,
-    ],
-  );
+/**
+ * Sign in through the real form. On `*.delveen.cc` the app syncs auth from the
+ * shared `pb_auth` cookie at module load and wipes a session that exists only in
+ * localStorage, so a seeded token bounces straight to /login. Logging in for real
+ * writes both.
+ */
+async function login(page: Page): Promise<void> {
+  await page.goto("/login");
+  await fillSecret(page, "#email", jsoncString("VITE_LOGIN_EMAIL"));
+  await fillSecret(page, "#password input", jsoncString("VITE_LOGIN_PASSWORD"));
+  await page.getByRole("button", { name: /Log in/i }).click();
+  await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 45_000 });
 }
 
 test.describe("Block 7 — post-deploy smoke", () => {
@@ -76,21 +78,8 @@ test.describe("Block 7 — post-deploy smoke", () => {
   test.skip(!ENABLED, "set BLOCK7_REAL=1 to run against a live deployment");
   test.skip(!BASE_URL, "set PLAYWRIGHT_BASE_URL to the live deployment");
 
-  test.beforeAll(async ({ request }) => {
-    // Real API login: the seeded-token trick used by the offline walk would 401
-    // against the real backend and get bounced to /login.
-    const response = await request.post(`${API}/api/collections/users/auth-with-password`, {
-      data: {
-        identity: jsoncString("VITE_LOGIN_EMAIL"),
-        password: jsoncString("VITE_LOGIN_PASSWORD"),
-      },
-    });
-    expect(response.ok(), `live login failed with HTTP ${response.status()}`).toBeTruthy();
-    session = (await response.json()) as { token: string; record: Record<string, unknown> };
-  });
-
-  test("every route returns 200 and mounts the app", async ({ page }) => {
-    await seedSession(page);
+  test("every route returns 200 and mounts the wallet shell", async ({ page }) => {
+    await login(page);
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(`${error.name}: ${error.message}`));
 
@@ -98,23 +87,24 @@ test.describe("Block 7 — post-deploy smoke", () => {
     for (const route of ROUTES) {
       const response = await page.goto(route, { waitUntil: "domcontentloaded" });
       const status = response ? response.status() : 0;
-      await page
-        .waitForSelector("#app > *", { timeout: 20_000 })
-        .catch(() => undefined);
-      const mounted = await page.evaluate(
-        () => (document.getElementById("app")?.children.length ?? 0) > 0,
-      );
-      if (status >= 400 || !mounted) {
-        failures.push(`${route} → HTTP ${status}, mounted: ${mounted}`);
+      // `.wallet-main` only exists inside the authenticated shell — `#app` is
+      // also present on /login, so mounting alone would rubber-stamp a redirect.
+      const shell = await page
+        .locator(".wallet-main")
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (status >= 400 || !shell) {
+        failures.push(`${route} → HTTP ${status}, wallet shell: ${shell}`);
       }
     }
 
     expect(pageErrors, "uncaught JS errors on the live deployment").toEqual([]);
-    expect(failures, "routes that failed to serve or mount").toEqual([]);
+    expect(failures, "routes that failed to serve or render the wallet").toEqual([]);
   });
 
   test("insights final point equals the overview net worth", async ({ page }) => {
-    await seedSession(page);
+    await login(page);
 
     await page.goto("/wallet");
     await expect(page.locator(".nw-value").first()).toBeVisible({ timeout: 45_000 });
@@ -139,8 +129,7 @@ test.describe("Block 7 — post-deploy smoke", () => {
   test("the service worker installs and controls the page", async ({ page }) => {
     // Registration lives in WalletLayout (`useRegisterSW`), so the worker only
     // installs once an authenticated wallet route has rendered.
-    await seedSession(page);
-    await page.goto("/wallet");
+    await login(page);
     // `navigator.serviceWorker.ready` never rejects and can wait forever if the
     // worker fails to install, so poll the registration list instead.
     const registered = await expect
@@ -161,18 +150,20 @@ test.describe("Block 7 — post-deploy smoke", () => {
       test.skip(true, "no service worker registered on this deployment");
     }
 
-    // All-null states mean the install aborted: the registration exists but no
-    // worker ever reached installing, waiting or active.
-    const states = await page.evaluate(async () => {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      return registrations.map((registration) => ({
-        scope: registration.scope,
-        active: registration.active?.state ?? null,
-        installing: registration.installing?.state ?? null,
-        waiting: registration.waiting?.state ?? null,
-      }));
-    });
-    console.log(`SW registrations: ${JSON.stringify(states)}`);
+    // Reading registration states immediately after `register()` resolves shows
+    // nulls because install hasn't started yet. Wait for the worker to reach
+    // `activated`, then reload once — `controller` is only set on a navigation
+    // that begins after activation.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            return registration?.active?.state ?? "none";
+          }),
+        { timeout: 120_000, message: "the service worker should reach 'activated'" },
+      )
+      .toBe("activated");
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect
@@ -184,7 +175,7 @@ test.describe("Block 7 — post-deploy smoke", () => {
   });
 
   test("ledger payload stays inside the runbook budget", async ({ page }) => {
-    await seedSession(page);
+    await login(page);
     await page.goto("/wallet/transactions");
     await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 45_000 });
     // The instrumented read runs on mount; give the list call time to land.
