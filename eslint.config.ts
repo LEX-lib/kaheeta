@@ -16,7 +16,10 @@ export default defineConfigWithVueTs(
     files: ['**/*.{vue,ts,mts,tsx}'],
   },
 
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
+  // `pocketbase/pb_hooks` is server-side PocketBase JS loaded by the Go runtime
+  // (PB globals like `$app`/`routerAdd`), not app code — its unused `_` args are
+  // placeholder handler parameters, so linting them is pure noise.
+  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'pocketbase/**']),
 
   ...pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,

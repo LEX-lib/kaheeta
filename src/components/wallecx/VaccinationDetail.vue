@@ -2,7 +2,7 @@
 import dayjs from "dayjs";
 import type { Vaccinations } from "@/types/wallecx/vaccinations/types";
 
-const props = defineProps<{
+defineProps<{
   record: Vaccinations;
   token: string;
 }>();
