@@ -1,7 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4173;
-const baseURL = `http://localhost:${PORT}`;
+const LOCAL_BASE_URL = `http://localhost:${PORT}`;
+
+/**
+ * Deployed smoke mode: set `PLAYWRIGHT_BASE_URL` to run the suite against a real
+ * deployment (Vercel preview or production) instead of building locally. This is
+ * the only mode that can catch host-level behaviour — the SPA fallback in
+ * `vercel.json` (a missing rewrite makes every deep link 404), Vercel headers,
+ * and the real service-worker lifecycle. `vite preview` always serves
+ * `index.html` for unknown paths, so it can never reproduce those defects.
+ *
+ *   PLAYWRIGHT_BASE_URL=https://<deployment> npx playwright test e2e/route-walk.spec.ts
+ */
+const DEPLOYED_BASE_URL = process.env.PLAYWRIGHT_BASE_URL;
+const baseURL = DEPLOYED_BASE_URL ?? LOCAL_BASE_URL;
 
 /**
  * PWA e2e config.
@@ -24,12 +37,14 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  webServer: {
-    command: "npm run build && npm run preview -- --port 4173 --strictPort",
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  webServer: DEPLOYED_BASE_URL
+    ? undefined
+    : {
+        command: "npm run build && npm run preview -- --port 4173 --strictPort",
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+      },
   projects: [
     {
       name: "chromium",

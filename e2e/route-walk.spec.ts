@@ -6,12 +6,18 @@ import { seedAuth, stubPocketBase } from "./helpers/pwa";
  *
  * Visits every route at mobile (360px) and desktop (1280px) width, in both
  * themes, against a stubbed backend. Fails on:
+ *   - an error HTTP status for the route itself (missing SPA fallback on Vercel
+ *     makes every deep link a 404)
+ *   - a route that never mounted Vue into `#app`
  *   - an uncaught page error (a real JS crash)
  *   - horizontal overflow of the document (the mobile scroll regression class)
  *
- * Console `error` output is collected and attached to the test report rather
- * than asserted, so ambient third-party noise (iconify fetches) can't make the
- * gate flaky — review the attachment when the walk is used as a release gate.
+ * Console `error` output is collected and reported rather than asserted, so
+ * ambient third-party noise (iconify fetches) can't make the gate flaky.
+ *
+ * Run locally (`npx playwright test e2e/route-walk.spec.ts`) and again against
+ * the deployed preview with `PLAYWRIGHT_BASE_URL=…` — the local `vite preview`
+ * has a built-in SPA fallback and cannot detect a broken `vercel.json` rewrite.
  */
 
 const ROUTES = [
@@ -42,6 +48,10 @@ interface WalkResult {
   path: string;
   viewport: string;
   theme: string;
+  status: number;
+  title: string;
+  appMounted: boolean;
+  appChildren: number;
   docWidth: number;
   innerWidth: number;
   consoleErrors: string[];
@@ -61,20 +71,43 @@ async function walk(
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
   await page.addInitScript((t) => localStorage.setItem("kaheeta:theme", t), theme);
 
-  await page.goto(path, { waitUntil: "load" });
-  // Let the route-level Suspense fallback swap in and charts/sidebar settle.
-  await page.waitForSelector("main, #app > *", { timeout: 15_000 });
-  await page.waitForTimeout(600);
+  const response = await page.goto(path, { waitUntil: "load" });
+  const status = response ? response.status() : 0;
 
-  const { docWidth, innerWidth } = await page.evaluate(() => ({
-    docWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
+  if (status < 400) {
+    // Vue mounts into `#app`; a host-level error page (Vercel's 404, for
+    // example) also contains a `<main>`, so matching on `main` silently
+    // rubber-stamped a 404 during the v2 release. Assert the real mount point.
+    await page
+      .waitForSelector("#app > *", { timeout: 10_000 })
+      .catch(() => undefined);
+    // Let the route-level Suspense fallback swap in and charts/sidebar settle.
+    await page.waitForTimeout(600);
+  }
+
+  const {
+    docWidth,
+    innerWidth,
+    title,
+    appChildren,
+  } = await page.evaluate(() => {
+    const app = document.getElementById("app");
+    return {
+      docWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      title: document.title,
+      appChildren: app ? app.children.length : 0,
+    };
+  });
 
   return {
     path,
     viewport: viewport.name,
     theme,
+    status,
+    title,
+    appMounted: appChildren > 0,
+    appChildren,
     docWidth,
     innerWidth,
     consoleErrors,
@@ -112,6 +145,19 @@ test.describe("release route walk", () => {
         }
 
         expect(pageErrors, `uncaught JS errors:\n${pageErrors.join("\n")}`).toEqual([]);
+
+        // A host-level 404 (missing SPA fallback) serves an error document that
+        // carries no `#app`, so these two assertions are what catch a broken
+        // deep link on a deployed preview.
+        const failedStatuses = results
+          .filter((r) => r.status >= 400)
+          .map((r) => `${r.path} → HTTP ${r.status}`);
+        expect(failedStatuses, "routes returning an error status").toEqual([]);
+
+        const notMounted = results
+          .filter((r) => !r.appMounted)
+          .map((r) => `${r.path} → #app has ${r.appChildren} children (title: "${r.title}")`);
+        expect(notMounted, "routes that never mounted the app").toEqual([]);
 
         const overflowing = results.filter((r) => r.docWidth > r.innerWidth + 1);
         expect(
