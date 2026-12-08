@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev          # Vite dev server (http://localhost:5173)
 npm run build        # run-p type-check + build-only (production build + PWA)
 npm run type-check   # vue-tsc --build (run this after non-trivial TS/Vue edits)
+npm run verify:backend # diff the live PocketBase schema against src/lib/pocketbase/backendContract.ts
 npm run test:unit    # Vitest in watch mode
 npm run lint         # oxlint --fix then eslint --fix
 npm run format       # prettier
@@ -94,6 +95,7 @@ All backend access goes through this layer — components never `new PocketBase(
 
 - `index.ts` exports the singleton `pb`. `stores/auth.ts` (Pinia) wraps `pb.authStore` for `isLoggedIn` / `login` / `logout`. It also hosts **subdomain SSO** with `delveen.cc`: `syncAuthFromCookie()` treats the shared `.delveen.cc` `pb_auth` cookie as the source of truth on `*.delveen.cc` (called at module load and in `router.beforeEach`; skipped on localhost/previews).
 - **List reads use `instrumentedGetFullList<T>(collection, options)`** (`perfInstrument.ts`), not `pb.collection().getFullList()` directly. It records payload size / duration to `kaheeta:perf-*` and logs counts only (never record content).
+- **`backendContract.ts` + `schemaContract.ts` encode the finance schema contract**: the expected fields/rules/indexes for the six in-scope `kaheeta_*` collections, plus a pure drift auditor (`auditSchema`/`formatAudit`). `npm run verify:backend` diffs live config against it using `PB_URL` (defaults to `VITE_API_BASE_URL`) and `PB_SUPERUSER_TOKEN` or `PB_SUPERUSER_EMAIL` + `PB_SUPERUSER_PASSWORD`; it must stay green. Never relax the contract to silence a red audit — fix the backend (backup + snapshots) and append a `pocketbase/BACKEND-CHANGELOG.md` entry.
 - **Writes go through `mapToUpdateX(record)` mappers** (`vaccinationMapper.ts`, `membershipMapper.ts`, `expenseMapper.ts`, `expenseBudgetMapper.ts`) that strip a typed record down to its writable fields before create/update.
 
 Per-feature types live in `src/types/wallecx/<feature>/types.d.ts`; feature helpers (image compression, currency, period math, zod schemas) live in `src/lib/wallecx/`.

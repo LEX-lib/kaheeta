@@ -164,3 +164,33 @@ Snapshots live in `pocketbase/schema/`. Never edit history; append a new entry.
   - `list_records` on `kaheeta_recurring_transactions` returned `totalItems: 0`.
 - Rollback: if no rules exist, delete `kaheeta_recurring_transactions` via MCP and record it. Leave `recurring` in `kaheeta_transactions.source` on any rollback — it is additive and removing it would break rows already posted with `source: recurring`.
 - Notes: auto-post writes deterministic `client_id = recurring-<ruleId>-<YYYY-MM-DD>`; the existing unique index `idx_transactions_user_client` makes it idempotent across tabs and reloads.
+
+### 2026-12-08 — Phase 5 — backend contract audit (read-only, no mutation)
+
+- Tool: `pocketbase.health_check`, `pocketbase.list_collections`, `pocketbase.get_collection` ×6 — read-only; no create/update/delete calls.
+- Collection: the six in scope, inspected only:
+  - `kaheeta_accounts` (`pbc_83734518`) — 10 business fields, user-scoped rules, `idx_accounts_user_archived_sort`
+  - `kaheeta_categories` (`pbc_729365945`) — 6 business fields, user-scoped rules, `idx_categories_user_kind_name` (unique)
+  - `kaheeta_budgets` (`pbc_2290044991`) — 6 business fields, user-scoped rules, `idx_budgets_user_category_period` (unique)
+  - `kaheeta_transactions` (`pbc_3042727724`) — 15 business fields, user-scoped rules, 4 indexes: `idx_transactions_user_date`, `idx_transactions_user_account`, `idx_transactions_user_legacy`, `idx_transactions_user_client` (unique)
+  - `kaheeta_recurring_transactions` (`pbc_1961818754`) — 15 business fields, user-scoped rules, `idx_recurring_user_active_next`
+  - `kaheeta_user_settings` (`pbc_1210438096`) — 4 business fields (`user`, `note_encryption_salt`, `legacy_expenses_imported_at`, `legacy_budgets_imported_at`), legacy rules (`list`/`view`/`create`/`update` = `user = @request.auth.id`, `delete` = `null`), `idx_user_settings_user` (unique)
+- Action: audit only. `health_check` returned HTTP 200, "API is healthy."; `list_collections` showed all 13 `kaheeta_*` collections present, and the six above were compared field-by-field, rule-by-rule and index-by-index.
+- Fields: no change. Confirmed in place:
+  - `kaheeta_transactions.source.values` = `["manual","import","recurring"]` (the Phase 4 value is live).
+  - `kaheeta_user_settings.note_encryption_salt` still exists and was not touched (decision D-10).
+  - `kaheeta_accounts.opening_balance.required` = `false` (the Phase 2 zero-balance fix is still in place).
+- Rules: no change — every live rule matches the documented per-collection sets above.
+- Indexes: no change — every live index name and definition matches the ones listed above.
+- Backup key: none required (no mutation).
+- Pre snapshot: none (read-only). Cross-checked against the raw configs already on disk: `pocketbase/schema/20261207T052033Z-post-phase-2-kaheeta_accounts.json`, `20261207T055016Z-post-phase-2-zero-balance-fix.json`, `20261208T024207Z-post-user-settings-unique-index.json`, `20261208T030840Z-post-phase-4-recurring-transactions.json`, `20261208T030840Z-post-phase-4-transactions.json`. `20261207T080107Z-post-phase-3.json` is **abbreviated** (select `maxSelect`, relation `cascadeDelete` and `indexes` omitted; it predates Phase 4), so it is history only and is not used as an audit reference.
+- Post snapshot: none (read-only); nothing changed, so the snapshots above still describe the live schema.
+- Verification:
+  - No drift found: every documented field, rule and index matches the live config for all six collections.
+  - The contract is now executable: `src/lib/pocketbase/backendContract.ts` holds the machine-readable expected schema (business fields only; `id`/`created`/`updated` ignored; relation targets by collection name) for the same six collections, and `src/lib/pocketbase/schemaContract.ts` is the pure drift auditor (`auditSchema`, `formatAudit`, `normalizeIndex`).
+  - `npm run verify:backend` (`scripts/verify-backend.ts`) re-runs the same comparison on demand; env `PB_URL` (falls back to `VITE_API_BASE_URL`) plus `PB_SUPERUSER_TOKEN` or `PB_SUPERUSER_EMAIL` + `PB_SUPERUSER_PASSWORD`. It exits 1 on drift.
+  - `src/lib/pocketbase/schemaContract.test.ts` unit-tests the auditor and cross-checks the contract against the recorded snapshots in `pocketbase/schema/`; the suite passes.
+- Rollback: not applicable — nothing was changed; delete nothing.
+- Notes:
+  - **Documentation gap in the Phase 3 entry above.** `2026-12-07 — Phase 3 — create ledger collections + import flags` has its "Pre snapshot" line pointing at the backup zip (`kaheeta-phase-3-pre.zip`) and has **no pre-change collection JSON** for that mutation. Its post snapshot (`20261207T080107Z-post-phase-3.json`) is also abbreviated, not a raw `get_collection` export, so it cannot serve as an audit reference. That history is left untouched; the gap is recorded here so it is not repeated. Future mutations must land full `*-pre-*.json` and `*-post-*.json` snapshots before/after the change, alongside the backup.
+  - **Rule: never relax `backendContract.ts` to make an audit pass.** If `npm run verify:backend` reports drift, fix the backend (with a backup + pre/post snapshot) and append an entry here — do not delete the expectation.
