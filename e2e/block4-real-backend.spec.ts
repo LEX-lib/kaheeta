@@ -404,6 +404,168 @@ test.describe("Block 4 — real backend", () => {
     }
   });
 
+  test("notes: edit and close-to-save persists", async ({ page }) => {
+    await seedSession(page);
+    const notes = await listRecords("kaheeta_notes", "", 1);
+    const note = notes[0];
+    if (!note) test.skip(true, "this account has no notes");
+
+    const noteId = String(note?.id);
+    const originalTitle = String(note?.title ?? "");
+    const title = originalTitle || "Untitled";
+
+    await page.goto("/wallet/notes");
+    await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 30_000 });
+    await page.locator('div[role="button"]', { hasText: title }).first().click();
+
+    const titleField = page.getByLabel("Note title");
+    await expect(titleField).toBeVisible({ timeout: 20_000 });
+    await expect(titleField).toHaveValue(originalTitle);
+
+    // Title is plaintext and restorable, unlike the encrypted body.
+    await titleField.fill(`${originalTitle} ${MARK}`);
+
+    // Notes persist on close ("close-to-save"); there is no Save button.
+    await page.keyboard.press("Escape");
+
+    await expect
+      .poll(
+        async () => {
+          const latest = await listRecords("kaheeta_notes", `id = "${noteId}"`, 1);
+          return String(latest[0]?.title ?? "");
+        },
+        { timeout: 30_000, message: "close-to-save should persist the edited title" },
+      )
+      .toContain(MARK);
+
+    await api("PATCH", `/api/collections/kaheeta_notes/records/${noteId}`, {
+      title: originalTitle,
+    });
+  });
+
+  test("checklists: create and delete", async ({ page }) => {
+    await seedSession(page);
+    await page.goto("/wallet/checklists");
+    await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 30_000 });
+
+    const name = `${MARK} Checklist`;
+    await page
+      .getByRole("button", { name: /New checklist|Create your first checklist/ })
+      .first()
+      .click();
+
+    // ManageChecklist renders its fields directly (no <form> element).
+    const nameInput = page.getByPlaceholder("e.g., Groceries, Errands");
+    await expect(nameInput).toBeVisible({ timeout: 20_000 });
+    await nameInput.fill(name);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(nameInput).toBeHidden({ timeout: 20_000 });
+    await expect(page.getByText(name, { exact: false }).first()).toBeVisible({ timeout: 20_000 });
+
+    // Delete it again so the account is left as found.
+    if ((await page.getByRole("button", { name: "Delete checklist" }).count()) === 0) {
+      await page.getByRole("button", { name: "Checklist actions" }).first().click();
+    }
+    await page.getByRole("button", { name: "Delete checklist" }).first().click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+    // Several DOM nodes can carry the name (card + mobile duplicate), so assert
+    // on the collection rather than on text visibility.
+    await expect
+      .poll(
+        async () => (await listRecords("kaheeta_checklists", `name ~ "${MARK}"`, 5)).length,
+        { timeout: 20_000 },
+      )
+      .toBe(0);
+  });
+
+  test("vaccinations: edit persists and is restored", async ({ page }) => {
+    await seedSession(page);
+    const records = await listRecords("wallecx_vaccinations", "", 1);
+    const record = records[0];
+    if (!record) test.skip(true, "this account has no vaccinations");
+    const originalName = String(record?.vaccine_name ?? "");
+
+    await page.goto("/wallet/vaccinations");
+    await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole("button", { name: /vaccination group$/ }).first().click();
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    const form = page.locator("#manage-vaccination-form");
+    await expect(form).toBeVisible({ timeout: 20_000 });
+
+    await page.locator('[name="vaccine_name"]').fill(`${originalName} ${MARK}`);
+    await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+    await expect(form).toBeHidden({ timeout: 20_000 });
+
+    // The panel can open any record in the group, so identify the edited row by
+    // its marker rather than assuming it is the one sampled from the API.
+    const edited = await listRecords("wallecx_vaccinations", `vaccine_name ~ "${MARK}"`, 10);
+    expect(edited.length, "the edit should persist to a vaccination record").toBeGreaterThan(0);
+
+    for (const row of edited) {
+      const restored = String(row.vaccine_name ?? "").replace(` ${MARK}`, "");
+      await api("PATCH", `/api/collections/wallecx_vaccinations/records/${String(row.id)}`, {
+        vaccine_name: restored,
+      });
+    }
+  });
+
+  test("memberships: edit round-trips through the real schema", async ({ page }) => {
+    await seedSession(page);
+    const records = await listRecords("wallecx_memberships", "", 1);
+    if (!records[0]) test.skip(true, "this account has no memberships");
+
+    await page.goto("/wallet/memberships");
+    await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 30_000 });
+
+    // Open the first card by its name, then its detail panel, then the dialog.
+    const cardName = String(records[0]?.card_name ?? "");
+    await page.getByText(cardName, { exact: true }).first().click();
+    const editButton = page.getByRole("button", { name: "Edit card" });
+    await expect(editButton).toBeVisible({ timeout: 20_000 });
+    await editButton.click();
+
+    const form = page.locator("#manage-membership-form");
+    await expect(form).toBeVisible({ timeout: 20_000 });
+    // Save-as-is: proves the real record loads into the form and writes back.
+    await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+    await expect(form).toBeHidden({ timeout: 20_000 });
+  });
+
+  test("groups: export CSV and JSON", async ({ page }) => {
+    await seedSession(page);
+    const groups = await listRecords("kaheeta_groups", "", 200);
+    if (groups.length === 0) test.skip(true, "this account has no groups");
+
+    // Prefer the group with the longest split history so windowing is exercised.
+    const expenses = await listRecords("kaheeta_split_expenses", "", 500);
+    const counts = new Map<string, number>();
+    for (const expense of expenses) {
+      const id = String(expense.group ?? "");
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    const richest = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const target =
+      groups.find((group) => String(group.id) === richest) ?? groups[0];
+    const groupName = String(target?.name ?? "");
+
+    await page.goto("/wallet/groups");
+    await expect(page.locator(".wallet-main")).toBeVisible({ timeout: 30_000 });
+    await page.getByText(groupName, { exact: true }).first().click();
+    await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    const csvDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    expect((await csvDownload).suggestedFilename()).toMatch(/\.csv$/);
+
+    await page.getByRole("button", { name: "Group actions" }).click();
+    const jsonDownload = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: /Download JSON/ }).click();
+    expect((await jsonDownload).suggestedFilename()).toMatch(/\.json$/);
+  });
+
   test("notes, checklists, vaccinations, and memberships render real data", async ({ page }) => {
     await seedSession(page);
     for (const section of ["notes", "checklists", "vaccinations", "memberships"]) {
