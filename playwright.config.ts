@@ -36,6 +36,13 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    // Deployed runs must not go through the service worker: Playwright cannot
+    // intercept requests the SW serves, and navigating while a route handler is
+    // registered intermittently hangs until the test times out. Blocking it also
+    // makes the walk assert the thing it exists to assert — the host's SPA
+    // fallback — instead of a cached shell. SW behaviour has its own spec
+    // (`pwa-service-worker.spec.ts`) against a local production build.
+    serviceWorkers: DEPLOYED_BASE_URL ? "block" : "allow",
   },
   webServer: DEPLOYED_BASE_URL
     ? undefined

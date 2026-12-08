@@ -71,7 +71,12 @@ async function walk(
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
   await page.addInitScript((t) => localStorage.setItem("kaheeta:theme", t), theme);
 
-  const response = await page.goto(path, { waitUntil: "load" });
+  // `commit` resolves once the response headers arrive — exactly the signal this
+  // gate exists to check (did the host return 200 or a 404 error page?). Waiting
+  // for `load`/`domcontentloaded` couples the gate to module-chunk downloads and
+  // the service worker's precache, which intermittently stalls on a remote
+  // origin and turns a host-status check into a timeout.
+  const response = await page.goto(path, { waitUntil: "commit" });
   const status = response ? response.status() : 0;
 
   if (status < 400) {
@@ -115,6 +120,11 @@ async function walk(
 }
 
 test.describe("release route walk", () => {
+  // Against a deployed origin every navigation goes through the network (the
+  // service worker is blocked in that mode), so the default 30s test budget is
+  // far too small for 14 routes. Serial mode also keeps the four configs from
+  // racing each other against a shared remote origin.
+  test.describe.configure({ mode: "serial", timeout: 240_000 });
   for (const viewport of VIEWPORTS) {
     for (const theme of THEMES) {
       test(`walks every route — ${viewport.name}, ${theme}`, async ({ page }) => {
