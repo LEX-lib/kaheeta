@@ -1,0 +1,118 @@
+{
+  "capturedAt": "2026-12-07T08:01:07Z",
+  "purpose": "Post-change schema for the Phase 3 ledger collections and user-settings import flags.",
+  "collections": {
+    "kaheeta_categories": {
+      "id": "pbc_729365945",
+      "name": "kaheeta_categories",
+      "type": "base",
+      "listRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "viewRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "createRule": "@request.auth.id != \"\" && @request.body.user = @request.auth.id",
+      "updateRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "deleteRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "fields": [
+        { "name": "id", "type": "text", "system": true, "primaryKey": true },
+        { "name": "created", "type": "autodate" },
+        { "name": "updated", "type": "autodate" },
+        { "name": "user", "type": "relation", "collectionId": "_pb_users_auth_", "required": true, "maxSelect": 1 },
+        { "name": "name", "type": "text", "required": true, "min": 1, "max": 60 },
+        { "name": "kind", "type": "select", "required": true, "values": ["expense", "income"] },
+        { "name": "icon", "type": "text", "required": false, "max": 60 },
+        { "name": "color", "type": "text", "required": false, "max": 20 },
+        { "name": "archived", "type": "bool", "required": false }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX `idx_categories_user_kind_name` ON `kaheeta_categories` (`user`, `kind`, `name`)"
+      ]
+    },
+    "kaheeta_budgets": {
+      "id": "pbc_2290044991",
+      "name": "kaheeta_budgets",
+      "type": "base",
+      "listRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "viewRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "createRule": "@request.auth.id != \"\" && @request.body.user = @request.auth.id",
+      "updateRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "deleteRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "fields": [
+        { "name": "id", "type": "text", "system": true, "primaryKey": true },
+        { "name": "created", "type": "autodate" },
+        { "name": "updated", "type": "autodate" },
+        { "name": "user", "type": "relation", "collectionId": "_pb_users_auth_", "required": true, "maxSelect": 1 },
+        { "name": "category", "type": "text", "required": true, "min": 1, "max": 200 },
+        { "name": "period", "type": "select", "required": true, "values": ["monthly", "yearly"] },
+        { "name": "amount", "type": "number", "required": true, "onlyInt": true, "min": 0, "max": 99999999999 },
+        { "name": "currency", "type": "text", "required": true, "min": 3, "max": 3, "pattern": "^[A-Z]{3}$" },
+        { "name": "legacy_id", "type": "text", "required": false, "max": 15 }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX `idx_budgets_user_category_period` ON `kaheeta_budgets` (`user`, `category`, `period`)"
+      ]
+    },
+    "kaheeta_transactions": {
+      "id": "pbc_3042727724",
+      "name": "kaheeta_transactions",
+      "type": "base",
+      "listRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "viewRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "createRule": "@request.auth.id != \"\" && @request.body.user = @request.auth.id",
+      "updateRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "deleteRule": "@request.auth.id != \"\" && user = @request.auth.id",
+      "fields": [
+        { "name": "id", "type": "text", "system": true, "primaryKey": true },
+        { "name": "created", "type": "autodate" },
+        { "name": "updated", "type": "autodate" },
+        { "name": "user", "type": "relation", "collectionId": "_pb_users_auth_", "required": true, "maxSelect": 1 },
+        { "name": "account", "type": "relation", "collectionId": "pbc_83734518", "required": true, "maxSelect": 1 },
+        { "name": "transfer_account", "type": "relation", "collectionId": "pbc_83734518", "required": false, "maxSelect": 1 },
+        { "name": "type", "type": "select", "required": true, "values": ["expense", "income", "transfer"] },
+        { "name": "amount", "type": "number", "required": true, "onlyInt": true, "min": 1, "max": 99999999999 },
+        { "name": "currency", "type": "text", "required": true, "min": 3, "max": 3, "pattern": "^[A-Z]{3}$" },
+        { "name": "category", "type": "text", "required": false, "max": 60 },
+        { "name": "description", "type": "text", "required": true, "min": 1, "max": 120 },
+        { "name": "notes", "type": "text", "required": false, "max": 2000 },
+        { "name": "transaction_date", "type": "date", "required": true },
+        {
+          "name": "receipt",
+          "type": "file",
+          "required": false,
+          "maxSelect": 1,
+          "maxSize": 10485760,
+          "mimeTypes": ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+          "protected": true
+        },
+        { "name": "source", "type": "select", "required": true, "values": ["manual", "import"] },
+        { "name": "client_id", "type": "text", "required": true, "min": 1, "max": 64 },
+        { "name": "legacy_id", "type": "text", "required": false, "max": 15 },
+        { "name": "deleted_at", "type": "date", "required": false }
+      ],
+      "indexes": [
+        "CREATE INDEX `idx_transactions_user_date` ON `kaheeta_transactions` (`user`, `transaction_date`)",
+        "CREATE INDEX `idx_transactions_user_account` ON `kaheeta_transactions` (`user`, `account`)",
+        "CREATE INDEX `idx_transactions_user_legacy` ON `kaheeta_transactions` (`user`, `legacy_id`)",
+        "CREATE UNIQUE INDEX `idx_transactions_user_client` ON `kaheeta_transactions` (`user`, `client_id`)"
+      ]
+    },
+    "kaheeta_user_settings": {
+      "id": "pbc_1210438096",
+      "name": "kaheeta_user_settings",
+      "type": "base",
+      "listRule": "user = @request.auth.id",
+      "viewRule": "user = @request.auth.id",
+      "createRule": "user = @request.auth.id",
+      "updateRule": "user = @request.auth.id",
+      "deleteRule": null,
+      "fields": [
+        { "name": "id", "type": "text", "system": true, "primaryKey": true },
+        { "name": "user", "type": "relation", "collectionId": "_pb_users_auth_", "required": true, "maxSelect": 1 },
+        { "name": "note_encryption_salt", "type": "text", "required": false },
+        { "name": "created", "type": "autodate" },
+        { "name": "updated", "type": "autodate" },
+        { "name": "legacy_expenses_imported_at", "type": "date", "required": false },
+        { "name": "legacy_budgets_imported_at", "type": "date", "required": false }
+      ],
+      "indexes": []
+    }
+  }
+}

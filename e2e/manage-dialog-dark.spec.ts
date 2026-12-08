@@ -20,7 +20,7 @@ test.describe("Manage dialog (mobile drawer) — dark mode", () => {
     );
     await seedAuth(page);
     await stubPocketBase(page);
-    await page.goto("/wallet");
+    await page.goto("/wallet/vaccinations");
     await expect(page.locator("html")).toHaveClass(/my-app-dark/);
   });
 

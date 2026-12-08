@@ -1,0 +1,83 @@
+{
+  "id": "pbc_83734518",
+  "name": "kaheeta_accounts",
+  "type": "base",
+  "system": false,
+  "listRule": "@request.auth.id != \"\" && user = @request.auth.id",
+  "viewRule": "@request.auth.id != \"\" && user = @request.auth.id",
+  "createRule": "@request.auth.id != \"\" && @request.body.user = @request.auth.id",
+  "updateRule": "@request.auth.id != \"\" && user = @request.auth.id",
+  "deleteRule": "@request.auth.id != \"\" && user = @request.auth.id",
+  "fields": [
+    {
+      "name": "id",
+      "type": "text",
+      "system": true,
+      "primaryKey": true,
+      "required": true,
+      "min": 15,
+      "max": 15,
+      "pattern": "^[a-z0-9]+$",
+      "autogeneratePattern": "[a-z0-9]{15}"
+    },
+    { "name": "created", "type": "autodate", "onCreate": true, "onUpdate": false },
+    { "name": "updated", "type": "autodate", "onCreate": true, "onUpdate": true },
+    {
+      "name": "user",
+      "type": "relation",
+      "required": true,
+      "collectionId": "_pb_users_auth_",
+      "cascadeDelete": false,
+      "maxSelect": 1,
+      "minSelect": 0
+    },
+    { "name": "name", "type": "text", "required": true, "min": 1, "max": 60, "pattern": "" },
+    {
+      "name": "type",
+      "type": "select",
+      "required": true,
+      "maxSelect": 1,
+      "values": ["cash", "bank", "ewallet", "credit", "investment"]
+    },
+    {
+      "name": "currency",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 3,
+      "pattern": "^[A-Z]{3}$"
+    },
+    {
+      "name": "opening_balance",
+      "type": "number",
+      "required": true,
+      "onlyInt": true,
+      "min": -99999999999,
+      "max": 99999999999
+    },
+    {
+      "name": "credit_limit",
+      "type": "number",
+      "required": false,
+      "onlyInt": true,
+      "min": 0,
+      "max": 99999999999
+    },
+    { "name": "color", "type": "text", "required": false, "min": 0, "max": 20, "pattern": "" },
+    { "name": "icon", "type": "text", "required": false, "min": 0, "max": 60, "pattern": "" },
+    { "name": "archived", "type": "bool", "required": false },
+    {
+      "name": "sort_order",
+      "type": "number",
+      "required": false,
+      "onlyInt": true,
+      "min": 0,
+      "max": 9999
+    }
+  ],
+  "indexes": [
+    "CREATE INDEX `idx_accounts_user_archived_sort` ON `kaheeta_accounts` (`user`, `archived`, `sort_order`)"
+  ],
+  "created": "2026-12-07 05:20:33.957Z",
+  "updated": "2026-12-07 05:20:33.957Z"
+}

@@ -35,7 +35,7 @@ export default defineConfig({
         background_color: '#002244',
         display: 'standalone',
         scope: '/',
-        start_url: '/',
+        start_url: '/wallet',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -65,13 +65,13 @@ export default defineConfig({
           {
             name: 'Add Expense',
             short_name: 'Add Expense',
-            url: '/?action=add-expense',
+            url: '/wallet/transactions?action=add-expense',
             icons: [{ src: 'shortcuts/shortcut-add-expense.png', sizes: '96x96', type: 'image/png' }],
           },
           {
             name: 'Add Vaccination',
             short_name: 'Add Vaccination',
-            url: '/?action=add-vaccination',
+            url: '/wallet/vaccinations?action=add-vaccination',
             icons: [
               { src: 'shortcuts/shortcut-add-vaccination.png', sizes: '96x96', type: 'image/png' },
             ],
@@ -79,7 +79,7 @@ export default defineConfig({
           {
             name: 'Add Membership',
             short_name: 'Add Membership',
-            url: '/?action=add-membership',
+            url: '/wallet/memberships?action=add-membership',
             icons: [
               { src: 'shortcuts/shortcut-add-membership.png', sizes: '96x96', type: 'image/png' },
             ],
@@ -87,7 +87,7 @@ export default defineConfig({
           {
             name: 'Open Reports',
             short_name: 'Open Reports',
-            url: '/?action=open-reports',
+            url: '/wallet/transactions?action=open-reports',
             icons: [
               { src: 'shortcuts/shortcut-open-reports.png', sizes: '96x96', type: 'image/png' },
             ],
@@ -95,7 +95,7 @@ export default defineConfig({
           {
             name: 'Open Notes',
             short_name: 'Notes',
-            url: '/?action=open-notes',
+            url: '/wallet/notes',
             icons: [{ src: 'shortcuts/shortcut-open-notes.png', sizes: '96x96', type: 'image/png' }],
           },
         ],

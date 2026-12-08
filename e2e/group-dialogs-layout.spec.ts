@@ -15,8 +15,7 @@ async function openGroups(page: Page): Promise<void> {
   await seedAuth(page);
   await stubPocketBase(page);
   await mockSplitsApi(page, {});
-  await page.goto("/wallet");
-  await page.getByRole("tab", { name: /groups/i }).click();
+  await page.goto("/wallet/groups");
 }
 
 async function expectActionBarLayout(bar: Locator): Promise<void> {

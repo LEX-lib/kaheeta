@@ -35,7 +35,7 @@ export function makeFakeToken(secondsFromNow = 60 * 60 * 24 * 365): string {
 
 /**
  * Seed a valid PocketBase session in localStorage BEFORE the app boots, so the
- * router guard passes and WallecxApp (which hosts PwaInstallBanner) mounts
+ * router guard passes and WalletLayout (which hosts PwaInstallBanner) mounts
  * without a real login. Runs as an init script → executes before any app JS.
  */
 export async function seedAuth(page: Page, name = "E2E Tester"): Promise<void> {

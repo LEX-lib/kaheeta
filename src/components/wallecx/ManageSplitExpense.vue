@@ -7,7 +7,7 @@ import { useMobileEnv } from '@/composables/useMobileEnv'
 import { equalSplit, weightedSplit, percentagesFromShares, shareCountsFromShares } from '@/lib/wallecx/splitMath'
 import { formatCents, COMMON_CURRENCIES, DEFAULT_CURRENCY } from '@/lib/wallecx/splitFormat'
 import { compressToWebP } from '@/lib/wallecx/compressToWebP'
-import { PAYMENT_MODES } from '@/lib/wallecx/expenseSchema'
+import { PAYMENT_MODES } from '@/lib/wallecx/paymentModes'
 import { createSplitExpense, updateSplitExpense } from '@/lib/pocketbase/splitsApi'
 import type {
   Group,

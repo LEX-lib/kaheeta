@@ -9,7 +9,7 @@ const toast = useToast()
 
 const ManageMembership = defineAsyncComponent(() => import('./ManageMembership.vue'))
 
-const props = defineProps<{ pendingAction?: string | null }>()
+const { pendingAction, clearPendingAction } = useWalletAction()
 
 import MembershipCard from './MembershipCard.vue'
 import MembershipDetail from './MembershipDetail.vue'
@@ -17,6 +17,7 @@ import { useConfirm } from 'primevue/useconfirm'   // explicit — NOT auto-reso
 import WallecxToolbar from './WallecxToolbar.vue'
 import DragHandle from './DragHandle.vue'
 import { useIsMobile } from '@/composables/useIsMobile'
+import { useWalletAction } from '@/composables/useWalletAction'
 import dayjs from 'dayjs'
 
 const records = ref<Memberships[]>([])
@@ -29,7 +30,8 @@ const manageRecord = ref<Memberships | null>(null)
 // Separate token lifecycle for the Manage dialog — the shared `fileToken` is cleared
 // by the detail Dialog's @hide handler asynchronously (after the close animation), which
 // would blank the token mid-render of ManageMembership in the openEdit flow (showDetail=false
-// → showManage=true → detail @hide fires later → fileToken=''). Mirrors ExpensesTab pattern.
+// → showManage=true → detail @hide fires later → fileToken=''). The legacy
+// Expenses tab used the same split-token pattern before it was retired.
 const manageToken = ref<string>('')
 const confirm = useConfirm()
 const isMobile = useIsMobile()
@@ -178,12 +180,14 @@ watch(showManage, (v) => {
   if (!v) manageToken.value = ''
 })
 
-// PWA-09: pendingAction watcher — immediate:true catches values set before this watcher registers (Pitfall 4)
+// Deep-link action from the shared wallet shell. Only consume the action this
+// tab owns.
 watch(
-  () => props.pendingAction,
+  pendingAction,
   (action) => {
     if (action === 'add-membership') {
       openManage(null);
+      clearPendingAction();
     }
   },
   { immediate: true }

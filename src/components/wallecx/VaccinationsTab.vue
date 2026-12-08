@@ -11,13 +11,14 @@ const toast = useToast();
 
 const ManageVaccination = defineAsyncComponent(() => import("./ManageVaccination.vue"));
 
-const props = defineProps<{ pendingAction?: string | null }>();
+const { pendingAction, clearPendingAction } = useWalletAction();
 
 import VaccinationGroupCard from "./VaccinationGroupCard.vue";
 import VaccinationGroupPanel from "./VaccinationGroupPanel.vue";
 import WallecxToolbar from './WallecxToolbar.vue';
 import DragHandle from './DragHandle.vue';
 import { useIsMobile } from "@/composables/useIsMobile";
+import { useWalletAction } from "@/composables/useWalletAction";
 
 const VIEW_MODE_STORAGE_KEY = 'kaheeta:view-mode';
 
@@ -167,12 +168,12 @@ onMounted(async () => {
       try {
         listToken.value = await pb.files.getToken();
       } catch (e) {
-        console.warn("WallecxApp: listToken refresh failed", e);
+        console.warn("VaccinationsTab: listToken refresh failed", e);
       }
     }, LIST_TOKEN_TTL_MS);
   } catch (e: unknown) {
     toast.error("Failed to load vaccination records.");
-    console.error("WallecxApp: getFullList failed", e);
+    console.error("VaccinationsTab: getFullList failed", e);
   } finally {
     isLoading.value = false;
   }
@@ -198,7 +199,7 @@ async function openDetail(record: Vaccinations): Promise<void> {
       fileToken.value = await pb.files.getToken();
     } catch (e: unknown) {
       toast.error("Failed to load attachment. Refresh to try again.");
-      console.error("WallecxApp: getToken failed", e);
+      console.error("VaccinationsTab: getToken failed", e);
       selectedRecord.value = null;
       return; // WR-03: abort — do not open dialog in a token-less state
     }
@@ -211,12 +212,14 @@ function openManage(record: Vaccinations | null): void {
   showManage.value = true;
 }
 
-// PWA-09: pendingAction watcher — immediate:true catches values set before this watcher registers (Pitfall 4)
+// Deep-link action from the shared wallet shell. Only consume the action this
+// tab owns.
 watch(
-  () => props.pendingAction,
+  pendingAction,
   (action) => {
     if (action === 'add-vaccination') {
       openManage(null);
+      clearPendingAction();
     }
   },
   { immediate: true }
@@ -273,7 +276,7 @@ async function exportJson(): Promise<void> {
     toast.success("Vaccination records exported.");
   } catch (e: unknown) {
     toast.error("Export failed. Please try again.");
-    console.error("WallecxApp: exportJson failed", e);
+    console.error("VaccinationsTab: exportJson failed", e);
   } finally {
     isExporting.value = false;
   }
@@ -334,7 +337,7 @@ async function deleteRecord(record: Vaccinations): Promise<void> {
   } catch (e: unknown) {
     // On failure: do NOT splice — row stays visible (Pitfall 4)
     toast.error("Failed to delete. Please try again.");
-    console.error("WallecxApp: delete failed", e);
+    console.error("VaccinationsTab: delete failed", e);
   }
 }
 </script>

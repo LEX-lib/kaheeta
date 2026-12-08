@@ -14,8 +14,7 @@ test.describe("Split group detail — viewport parity", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
   async function openTrip(page: import("@playwright/test").Page) {
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /groups/i }).click();
+    await page.goto("/wallet/groups");
     await page.getByText("Trip", { exact: true }).first().click();
     // Detail content is loaded once the action toolbar is present.
     await expect(page.getByRole("button", { name: "Add expense" })).toBeVisible();

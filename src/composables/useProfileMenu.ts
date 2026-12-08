@@ -33,8 +33,8 @@ export function useProfileMenu() {
       { label: displayName.value, disabled: true, class: "profile-menu-label" },
       { separator: true },
     ];
-    // Skip "My Wallet" when already on the wallet page.
-    if (route.name !== "wallet") {
+    // Skip "My Wallet" on every wallet section (nested route tree).
+    if (!route.path.startsWith("/wallet")) {
       items.push({
         label: "My Wallet",
         icon: "pi pi-wallet",

@@ -7,6 +7,7 @@ import { useToast } from '@/composables/useToast'
 import { useIsMobile } from '@/composables/useIsMobile'
 import { useConfirm } from 'primevue/useconfirm' // explicit — NOT auto-resolved by PrimeVueResolver
 import { computeBalances } from '@/lib/wallecx/balances'
+import { groupExpensesByMonth } from '@/lib/wallecx/groupExpenses'
 import { simplifyDebts } from '@/lib/wallecx/simplifyDebts'
 import { formatCents } from '@/lib/wallecx/splitFormat'
 import { buildGroupSharesCsv, groupSharesCsvFilename } from '@/lib/wallecx/csv'
@@ -184,22 +185,25 @@ const visibleExpenses = computed(() =>
 )
 const hiddenExpenseCount = computed(() => expenses.value.length - visibleExpenses.value.length)
 
-const groupedExpenses = computed(() => {
-  const groups: Array<{ key: string; label: string; items: SplitExpense[] }> = []
-  for (const ex of visibleExpenses.value) {
-    const d = ex.expense_date ? dayjs(ex.expense_date) : null
-    const valid = !!d && d.isValid()
-    const key = valid ? d.format('YYYY-MM') : 'undated'
-    const label = valid ? d.format('MMMM').toUpperCase() : 'UNDATED'
-    let bucket = groups.find((g) => g.key === key)
-    if (!bucket) {
-      bucket = { key, label, items: [] }
-      groups.push(bucket)
-    }
-    bucket.items.push(ex)
-  }
-  return groups
+// Large ledgers render in chunks so the DOM stays small. Data is never sliced
+// for balances — they always use the full expenses/shares arrays above.
+const FEED_PAGE_SIZE = 100
+const renderedLimit = ref(FEED_PAGE_SIZE)
+
+watch([() => props.group.id, showAllExpenses], () => {
+  renderedLimit.value = FEED_PAGE_SIZE
 })
+
+const displayedExpenses = computed(() => visibleExpenses.value.slice(0, renderedLimit.value))
+const groupedExpenses = computed(() => groupExpensesByMonth(displayedExpenses.value))
+const hasMoreExpenses = computed(() => visibleExpenses.value.length > renderedLimit.value)
+const remainingExpenseCount = computed(() =>
+  Math.max(0, visibleExpenses.value.length - renderedLimit.value),
+)
+
+function showMoreExpenses(): void {
+  renderedLimit.value += FEED_PAGE_SIZE
+}
 
 const shownAvatars = computed(() => members.value.slice(0, 5))
 const extraMembers = computed(() => Math.max(0, members.value.length - shownAvatars.value.length))
@@ -214,8 +218,7 @@ function sharesFor(expenseId: string): SplitShare[] {
 }
 
 // Export the group's ledger as JSON (desktop only — reachable from the header
-// menu). Mirrors ExpensesTab's "Download records". Uses the already-loaded
-// expenses/shares/balances; no extra fetch.
+// menu). Uses the already-loaded expenses/shares/balances; no extra fetch.
 function exportJson(): void {
   if (isExporting.value) return
   isExporting.value = true
@@ -735,6 +738,11 @@ async function doDeleteGroup(): Promise<void> {
             />
           </div>
         </section>
+        <div v-if="hasMoreExpenses" class="gd-feed-more">
+          <Button severity="secondary" outlined size="small" @click="showMoreExpenses">
+            Show older expenses ({{ remainingExpenseCount }})
+          </Button>
+        </div>
       </template>
     </div>
 
@@ -1028,6 +1036,23 @@ async function doDeleteGroup(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.gd-feed-more {
+  display: flex;
+  justify-content: center;
+  padding: 0.25rem 0 0.5rem;
+}
+
+/* Desktop windowing: skip layout/paint for rows that are offscreen. `auto` in
+ * contain-intrinsic-size remembers the row's last rendered height, so the
+ * scrollbar does not jump after a row has been measured once. Expansion happens
+ * in-view, so the browser re-measures the taller breakdown correctly. */
+@media (min-width: 1024px) {
+  .gd-month-rows > * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+  }
 }
 .gd-member-list {
   list-style: none;

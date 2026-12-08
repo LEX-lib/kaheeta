@@ -2,13 +2,13 @@
  * wallecx-overrides.css
  *
  * MOB-05: PrimeVue Dialog content height constraint for Wallecx dialogs.
- * Imported exclusively from WallecxApp.vue so the rule is bundled with the
- * Wallecx lazy-loaded chunk, keeping it out of the global stylesheet for
+ * Imported exclusively from WalletLayout.vue so the rule is bundled with the
+ * wallet lazy-loaded chunk, keeping it out of the global stylesheet for
  * other routes (LexTrack, Gift Exchange, etc.).
  *
  * A non-scoped approach is required because PrimeVue's <Dialog> teleports
  * its DOM to <body>, so scoped data-v- attributes do not reach the rendered
- * .p-dialog-content element. A dedicated CSS file imported from the Wallecx
+ * .p-dialog-content element. A dedicated CSS file imported from the wallet
  * entry component is the safest scoping strategy available.
  *
  * Covers: ManageVaccination, ManageMembership, VaccinationDetail, MembershipDetail dialogs;
@@ -60,15 +60,12 @@
  *   page #001327 (App shell bg)  →  panel/tabs #0A2C52  →  lifted tiles #0E3360.
  *
  * Inner tiles (VaccinationGroupCard, MembershipCard) lift to surface-card-2 so
- * they separate from the surface-card panel; the WallecxApp root Card and the
- * Tabs surfaces stay at surface-card. Scoped to `.my-app-dark`. */
+ * they separate from the surface-card panel; the wallet root and Tabs surfaces
+ * stay at surface-card. Scoped to `.my-app-dark`. */
 .my-app-dark .p-card {
   --p-card-background: var(--color-surface-card-2);
   --p-card-border-color: var(--color-surface-divider);
   border: 1px solid var(--p-card-border-color);
-}
-.my-app-dark .wallecx-root.p-card {
-  --p-card-background: var(--color-surface-card);
 }
 .my-app-dark .wallecx-root {
   --p-tabs-tablist-background: var(--color-surface-card);
@@ -92,62 +89,42 @@
 }
 
 /* Phase 34 LT-01: 44×44 touch-target floor for icon-only PrimeVue buttons.
- *
- * Root cause: main.ts applies p-button-sm globally via pt.button.root, and
  * Aura's button.sm.iconOnlyWidth = 2rem (32px) — below the 44px floor.
  * .p-button-icon-only is added by PrimeVue only when NO label text is present.
  * Label buttons are unaffected (their height is set by padding + line-height).
  *
- * Scoped under .wallecx-root (the WallecxApp Card) so the floor applies ONLY to
+ * Scoped under .wallecx-root (the wallet shell root) so the floor applies ONLY to
  * Wallecx in-root content and does NOT leak to other mini-apps (e.g. LexTrack's
  * ActivityCard icon button) once the Wallecx chunk loads in a session (HR-01).
- * Wallecx's teleported Drawer/Dialog overlays use PrimeVue's own
- * .p-drawer-close-button / .p-dialog-close-button (not .p-button-icon-only), so
- * none of those lose the floor; explicit overlay-button sizing is Phase 35's scope.
+ * Teleported overlays (Drawer/Dialog) render outside .wallecx-root and are NOT
+ * covered here; overlay-specific sizing lives next to those rules below.
  * Does NOT use !important — specificity is sufficient over Aura element rules. */
 .wallecx-root .p-button.p-button-icon-only {
   min-width: 44px;
   min-height: 44px;
 }
 
-/* Phase 34 LT-01: Top-level WallecxApp tab triggers only.
- * WallecxApp.vue must add class="wallecx-main-tabs" to its <Tabs> wrapper.
- * Period tabs (.wallecx-period-tabs) and sub-tabs (.wallecx-sub-tabs) are
- * excluded — they manage their own min-height via scoped :deep rules. */
-.wallecx-main-tabs .p-tab {
+/* The wallet nav Drawer is teleported to <body>, so the root-scoped floor above
+ * cannot reach its close button. Give it the same 44px minimum. */
+.wallet-nav-drawer .p-drawer-close-button {
+  min-width: 44px;
   min-height: 44px;
 }
 
-/* Phase 34 LT-05/D-34-01: Sticky TabList on mobile (≤639px).
- * Overrides PrimeVue's .p-tablist default (position:relative).
- * The page (not the Card) is the scroll container for WallecxApp on mobile.
- * An element's OWN overflow:hidden does NOT break its OWN position:sticky, so we
- * keep PrimeVue's default overflow (hidden) and use clip-path: inset(0) to clip the
- * active ink-bar to the border box — preventing the indigo bleed past the scroll
- * arrows seen with overflow:visible (RESEARCH Open Q1 fix).
- * !important required — PrimeVue base CSS sets position:relative at equal specificity. */
+/* Phase 34 LT-05/D-34-01: Per-tab sticky toolbar on mobile (≤639px).
+ * Class added by tab components via :class="isMobile ? 'wallecx-tab-toolbar' : ''".
+ * top offsets below the app navbar (responsive --kaheeta-navbar-height).
+ *
+ * Background MUST match the surrounding card content exactly so the sticky
+ * toolbar masks scrolling content seamlessly. NO border-bottom: the inner
+ * WallecxToolbar root carries `mb-4`, so a bottom border + that filled margin
+ * rendered as a "weird color shelf" below the inputs in dark mode. A seamless
+ * same-color background is the correct sticky pattern — content simply
+ * disappears under the toolbar with no visible seam. */
 @media (max-width: 639px) {
-  .wallecx-main-tabs .p-tablist {
-    position: sticky !important;
-    top: env(safe-area-inset-top);
-    z-index: 10;
-    background: var(--p-tabs-tablist-background);
-    clip-path: inset(0);
-  }
-
-  /* Phase 34 LT-05: Per-tab sticky toolbar. Class added by tab components (Plan 02)
-   * via :class="isMobile ? 'wallecx-tab-toolbar' : ''". top offsets below tablist
-   * (≈44px tab height + env(safe-area-inset-top) for notch clearance).
-   *
-   * Background MUST match the surrounding .p-card content exactly so the sticky
-   * toolbar masks scrolling content seamlessly. NO border-bottom: the inner
-   * WallecxToolbar root carries `mb-4`, so a bottom border + that filled margin
-   * rendered as a "weird color shelf" below the inputs in dark mode. A seamless
-   * same-color background is the correct sticky pattern — content simply
-   * disappears under the toolbar with no visible seam. */
   .wallecx-tab-toolbar {
     position: sticky;
-    top: calc(env(safe-area-inset-top) + 52px);
+    top: var(--kaheeta-navbar-height);
     z-index: 9;
     background: var(--p-card-background, white);
   }
@@ -174,26 +151,22 @@
   outline-offset: -1px;
 }
 
-/* Mobile gutter: collapse the stacked PrimeVue paddings into one 16px edge.
+/* Wallet shell — mobile navigation Drawer.
  *
- * The wallet root Card (.p-card-body, Aura body.padding 1.25rem = 20px) and the
- * Tabs panel wrapper (.p-tabpanels, Aura tabpanel.padding 1.125rem = 18px) both
- * pad horizontally, so mobile content started 38px in from the screen edge —
- * before each tab's own cards added another 20px. On a 390px screen that left
- * only ~314px of content width and read as an oversized side gutter.
- * On mobile the tab panel supplies no horizontal padding and the card body
- * carries the single 16px screen gutter. Desktop keeps Aura's two-level
- * rhythm. Vertical padding is untouched. */
-@media (max-width: 639px) {
-  .wallecx-root > .p-card-body {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
-
-  .wallecx-root .p-tabpanels {
-    padding-left: 0;
-    padding-right: 0;
-  }
+ * PrimeVue teleports the Drawer to <body>, so WalletLayout's scoped styles
+ * cannot reach the panel. Keep it on the nav surface, cap the width, and pad
+ * for safe areas. PrimeVue's overlay z-index (1100+) already sits above the
+ * sticky navbar (z-40), so no override is needed there. */
+.p-drawer.wallet-nav-drawer {
+  width: min(280px, 85vw) !important;
+  background: var(--color-surface-card);
+}
+.wallet-nav-drawer .p-drawer-content {
+  padding-top: max(env(safe-area-inset-top), 0.5rem);
+  padding-right: max(env(safe-area-inset-right), 0.5rem);
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+  padding-left: max(env(safe-area-inset-left), 0.5rem);
+  overflow-y: auto;
 }
 
 /* Phase 34 LT-03/D-34-04: Safe-area padding inside bottom Drawers.
@@ -271,7 +244,7 @@
 /* ManageNote: let the TipTap editor grow to fill the space between the title
  * and the bottom of the note Drawer, so short notes don't leave a dead gap.
  *
- * Uses the same grow-without-clip flex pattern as the WallecxApp card: flex:1
+ * Uses the same grow-without-clip flex pattern as the wallet shell: flex:1
  * (basis 0) with the default min-height:auto means the body fills the leftover
  * space for short notes, yet still expands past the drawer for long notes (the
  * drawer keeps scrolling) rather than clipping the text. `> div` is the

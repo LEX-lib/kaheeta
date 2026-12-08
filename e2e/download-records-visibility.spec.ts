@@ -18,7 +18,7 @@ test.describe("Download records visibility", () => {
     await stubPocketBase(page);
 
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto("/wallet");
+    await page.goto("/wallet/vaccinations");
     const dl = page.getByRole("button", { name: "Download records" });
     await expect(dl).toBeHidden();
 

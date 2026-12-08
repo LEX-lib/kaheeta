@@ -16,8 +16,7 @@ test.describe("Checklist tab", () => {
     await seedAuth(page);
     await stubPocketBase(page);
     await mockChecklistApi(page, checklistSeed());
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /checklist/i }).click();
+    await page.goto("/wallet/checklists");
     await expect(page.getByText("Groceries").first()).toBeVisible();
   });
 
@@ -67,8 +66,7 @@ test.describe("Checklist tab — mobile drill-down", () => {
     await seedAuth(page);
     await stubPocketBase(page);
     await mockChecklistApi(page, checklistSeed());
-    await page.goto("/wallet");
-    await page.getByRole("tab", { name: /checklist/i }).click();
+    await page.goto("/wallet/checklists");
     await expect(page.getByText("Groceries").first()).toBeVisible();
   });
 
