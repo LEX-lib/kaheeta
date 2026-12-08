@@ -114,7 +114,10 @@ function populateForm(rec: FinanceAccount | null): void {
     name.value = ''
     accountType.value = 'cash'
     currency.value = 'PHP'
-    openingBalance.value = ''
+    // Seeded at zero rather than left blank: the field is labelled required and
+    // shows a "0.00" placeholder, so an empty value rejected the most common
+    // path — saving a new account that starts at zero.
+    openingBalance.value = minorToInput(0, accountType.value)
     creditLimit.value = ''
     color.value = ''
     icon.value = ''
@@ -243,7 +246,11 @@ function applyServerFieldErrors(err: unknown): boolean {
 async function onSubmit(): Promise<void> {
   clearErrors()
 
-  const openingMinor = signedMinorForInput(openingBalance.value, accountType.value)
+  // A blank opening balance means zero (the schema's own default). Only a
+  // non-empty value that fails to parse is an error.
+  const openingInput = openingBalance.value.trim()
+  const openingMinor =
+    openingInput === '' ? 0 : signedMinorForInput(openingInput, accountType.value)
   if (openingMinor === null) {
     openingBalanceError.value = 'Enter a valid amount.'
   }

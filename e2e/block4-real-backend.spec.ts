@@ -179,10 +179,9 @@ test.describe("Block 4 — real backend", () => {
     await page.locator("#account-name").fill(name);
     await page.locator("#account-type").click();
     await page.getByRole("option", { name: "Cash", exact: true }).last().click();
-    // The dialog starts `openingBalance` as '' while labelling the field required
-    // and showing a "0.00" placeholder, so an untouched field fails validation
-    // with "Enter a valid amount." (reported separately as a UX defect).
-    await page.locator("#account-opening-balance").fill("0");
+    // Regression guard: the opening balance must be seeded at zero, so a new
+    // account can be saved without typing anything into the required field.
+    await expect(page.locator("#account-opening-balance")).toHaveValue("0.00");
     await page.getByRole("button", { name: "Add Account", exact: true }).click();
     await expect(form).toBeHidden();
 
