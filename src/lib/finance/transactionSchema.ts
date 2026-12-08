@@ -9,7 +9,7 @@ import dayjs from 'dayjs'
  * which the UI enforces before submitting.
  */
 export const TRANSACTION_TYPES = ['expense', 'income', 'transfer'] as const
-export const TRANSACTION_SOURCES = ['manual', 'import'] as const
+export const TRANSACTION_SOURCES = ['manual', 'import', 'recurring'] as const
 
 function isValidDateString(value: string): boolean {
   const parsed = dayjs(value)

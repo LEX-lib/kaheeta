@@ -7,6 +7,7 @@ import { useToast } from '@/composables/useToast'
 import { useMobileEnv } from '@/composables/useMobileEnv'
 import { useWalletNav } from '@/composables/useWalletNav'
 import { useWalletAction } from '@/composables/useWalletAction'
+import { postDueRecurringTransactions } from '@/composables/useRecurringAutoPost'
 import {
   ACTION_ROUTE_MAP,
   NAVIGATION_ONLY_ACTIONS,
@@ -160,7 +161,15 @@ onMounted(async () => {
       name: 'login',
       query: { redirect: route.fullPath },
     })
+    return
   }
+
+  // Auto-post due recurring rules once per session. Fire-and-forget: a failure
+  // must never block the wallet shell or the Overview. Known limitation: this
+  // races the first view's own reads, so the dashboard can show pre-post
+  // balances until the next navigation; awaiting it before render is a
+  // follow-up (see the Phase 4 execution log).
+  void postDueRecurringTransactions()
 })
 </script>
 

@@ -32,6 +32,8 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
   - `/wallet` (`wallet`) → `wallet/OverviewView.vue`
   - `/wallet/accounts` (`wallet-accounts`) → `finance/AccountsView.vue`
   - `/wallet/transactions` (`wallet-transactions`) → `finance/TransactionsView.vue` (List + Reports sub-tabs)
+  - `/wallet/budgets` (`wallet-budgets`) → `finance/BudgetsView.vue`
+  - `/wallet/forecast` (`wallet-forecast`) → `finance/ForecastView.vue` (forecast + recurring rules)
   - `/wallet/expenses` → redirects to `/wallet/transactions` (legacy bookmarks keep working)
   - `/wallet/vaccinations` (`wallet-vaccinations`) → `wallecx/VaccinationsTab.vue`
   - `/wallet/memberships` (`wallet-memberships`) → `wallecx/MembershipsTab.vue`
@@ -66,6 +68,15 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 - The legacy `wallecx_expenses` collection remains untouched as a rollback archive; the live UI reads `kaheeta_transactions`. `/wallet/expenses` redirects to `/wallet/transactions`.
 - **Legacy import (one-time, Phase 3B):** `src/lib/finance/legacyImport.ts` is a pure planner/runner driven by injected ports; `LegacyImportCard.vue` is the only live reader of `wallecx_expenses` and only appears while both `kaheeta_user_settings` flags (`legacy_expenses_imported_at`, `legacy_budgets_imported_at`) are empty. It maps decimals with `Math.round(amount * 100)`, keys rows as `legacy-<id>`, copies receipts through `pb.files.getToken()`, and sets the flags only after every verification check passes — so a failed run stays resumable. Never write those flags by hand, and never touch `note_encryption_salt` when updating settings.
 - The legacy Expenses UI is retired: its components, `expenseSchema.ts`, `expenseMapper.ts` and `expenseBudgetMapper.ts` are gone. `PAYMENT_MODES` survived the retirement in `src/lib/wallecx/paymentModes.ts` because split expenses still use it.
+
+### Planning layer (Phase 4: budgets, recurring, forecast)
+
+- `/wallet/budgets` (`wallet-budgets`) lists category budgets with live progress; `src/lib/finance/budgets.ts` owns the monthly/yearly window math and `ManageBudget.vue` is the single create/edit/delete editor; the Reports tab only shows progress.
+- Recurring rules live in `kaheeta_recurring_transactions` and use `src/lib/finance/recurring.ts` for occurrence math. Monthly/yearly advances clamp to the month end (Jan 31 → Feb 28/29); because `next_date` is advanced destructively, a rule anchored on the 31st drifts after a clamped month — accepted behavior, documented in the module.
+- `src/lib/finance/forecast.ts` is the pure projection engine: one currency at a time, current balances from the ledger, recurring occurrences plus future-dated one-off transactions, `liquid` = cash + bank + e-wallet only, transfers net-worth neutral. `safeToSpend = max(0, liquidNow − committed expenses until next income − 10% buffer)`.
+- `src/lib/finance/recurringAutoPost.ts` + `composables/useRecurringAutoPost.ts` post due rules once per session. `client_id = recurring-<ruleId>-<YYYY-MM-DD>` and the unique `(user, client_id)` index make it idempotent across tabs/reloads. A rule is advanced (`next_date`, `last_posted_date`, and `active = false` past `end_date`) only after every due occurrence was created — a failure leaves it untouched so the next launch retries.
+- `kaheeta_transactions.source` is now `manual | import | recurring`; only auto-post writes `recurring`.
+- `/wallet/forecast` (`wallet-forecast`) renders the 30/60/90-day projection, safe-to-spend, upcoming bills, and the recurring-rule CRUD. The Overview surfaces a self-contained forecast summary whose errors never block the rest of the dashboard.
 
 ## The "wallecx" vs "kaheeta" boundary (read before renaming anything)
 

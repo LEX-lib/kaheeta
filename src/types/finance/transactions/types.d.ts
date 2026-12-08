@@ -1,7 +1,7 @@
 import type { RecordModel } from 'pocketbase'
 
 export type TransactionType = 'expense' | 'income' | 'transfer'
-export type TransactionSource = 'manual' | 'import'
+export type TransactionSource = 'manual' | 'import' | 'recurring'
 
 /**
  * A ledger entry (collection: `kaheeta_transactions`).

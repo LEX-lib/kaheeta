@@ -141,3 +141,26 @@ Snapshots live in `pocketbase/schema/`. Never edit history; append a new entry.
   - `useNotesCrypto` no longer races two writers into a duplicate salt record; `LegacyImportCard.setImportedFlags` already re-reads and updates on 400/409.
 - Rollback: `update_collection` with `indexes: []`. No data change, so nothing else to undo. Never drop the collection.
 - Notes: `user` is a single-select relation, but PocketBase does not imply uniqueness for relations — this index is what makes "one settings record per user" true. `note_encryption_salt` was not touched.
+
+### 2026-12-08 — Phase 4 — recurring transactions + `recurring` source value
+
+- Tools: `pocketbase.create_backup`, `pocketbase.create_collection`, `pocketbase.update_collection`
+- Collections:
+  - created `kaheeta_recurring_transactions` (`pbc_1961818754`)
+  - updated `kaheeta_transactions` (`pbc_3042727724`) — `source` select values only
+- Fields (`kaheeta_recurring_transactions`): `user` → `users` (required), `account` → `kaheeta_accounts` (`pbc_83734518`, required), `transfer_account` → `kaheeta_accounts` (optional), `type` (expense/income/transfer), `amount` (positive integer minor units, min 1), `currency` (`^[A-Z]{3}$`), `category` (≤60), `description` (1–120), `notes` (≤2000), `frequency` (daily/weekly/monthly/yearly), `interval` (integer 1–365, every N frequency units), `next_date` (date, required), `end_date` (date, optional), `active` (bool), `last_posted_date` (date, optional).
+- Fields (`kaheeta_transactions` update): `source.values` changed from `["manual", "import"]` to `["manual", "import", "recurring"]`. No other field, rule, or index touched.
+- Rules (`kaheeta_recurring_transactions`): list/view/update/delete `@request.auth.id != "" && user = @request.auth.id`; create `@request.auth.id != "" && @request.body.user = @request.auth.id`.
+- Indexes:
+  - `idx_recurring_user_active_next` — (`user`, `active`, `next_date`)
+- Backup key: `kaheeta-phase-4-pre-recurring.zip`
+- Pre snapshot: `pocketbase/schema/20261208T030840Z-pre-phase-4-transactions.json`
+- Post snapshots:
+  - `pocketbase/schema/20261208T030840Z-post-phase-4-recurring-transactions.json`
+  - `pocketbase/schema/20261208T030840Z-post-phase-4-transactions.json`
+- Verification:
+  - `get_collection` on `kaheeta_recurring_transactions` returns the expected 18 fields, the four user-scoped rules, and the index above.
+  - `get_collection` on `kaheeta_transactions` returns `source.values = ["manual","import","recurring"]` with the same four rules and four indexes as before.
+  - `list_records` on `kaheeta_recurring_transactions` returned `totalItems: 0`.
+- Rollback: if no rules exist, delete `kaheeta_recurring_transactions` via MCP and record it. Leave `recurring` in `kaheeta_transactions.source` on any rollback — it is additive and removing it would break rows already posted with `source: recurring`.
+- Notes: auto-post writes deterministic `client_id = recurring-<ruleId>-<YYYY-MM-DD>`; the existing unique index `idx_transactions_user_client` makes it idempotent across tabs and reloads.

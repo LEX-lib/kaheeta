@@ -10,6 +10,8 @@ export type WalletSectionIcon =
   | 'mdi:view-dashboard-outline'
   | 'mdi:bank'
   | 'mdi:cash-multiple'
+  | 'mdi:piggy-bank-outline'
+  | 'mdi:chart-timeline-variant'
   | 'mdi:card-account-details-outline'
   | 'mdi:needle'
   | 'mdi:checkbox-marked-circle-outline'
@@ -37,6 +39,12 @@ export const WALLET_NAV_SECTIONS: WalletNavSection[] = [
     items: [
       { label: 'Accounts', icon: 'mdi:bank', routeName: 'wallet-accounts' },
       { label: 'Transactions', icon: 'mdi:cash-multiple', routeName: 'wallet-transactions' },
+      { label: 'Budgets', icon: 'mdi:piggy-bank-outline', routeName: 'wallet-budgets' },
+      {
+        label: 'Forecast',
+        icon: 'mdi:chart-timeline-variant',
+        routeName: 'wallet-forecast',
+      },
     ],
   },
   {
@@ -70,6 +78,8 @@ export const ACTION_ROUTE_MAP: Record<string, string> = {
   'add-account': 'wallet-accounts',
   'add-expense': 'wallet-transactions',
   'open-reports': 'wallet-transactions',
+  'add-budget': 'wallet-budgets',
+  'add-recurring': 'wallet-forecast',
   'add-vaccination': 'wallet-vaccinations',
   'add-membership': 'wallet-memberships',
   'add-checklist': 'wallet-checklists',
