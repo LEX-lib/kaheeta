@@ -64,6 +64,8 @@ This is **not** a single product. It's the **delveen** brand site fronting the *
 - The ledger lives in `kaheeta_transactions` (`expense` / `income` / `transfer`), with `kaheeta_categories` for suggestions and `kaheeta_budgets` for category budgets. `amount` is always a positive integer in minor units; `type` determines the sign. Transfers post `-amount` to `account` and `+amount` to `transfer_account` and are net-worth neutral.
 - Soft-deleted transactions (`deleted_at` non-empty) are excluded from balances, reports, and lists. `client_id` is the idempotency key (manual UUID, import `legacy-<id>`).
 - The legacy `wallecx_expenses` collection remains untouched as a rollback archive; the live UI reads `kaheeta_transactions`. `/wallet/expenses` redirects to `/wallet/transactions`.
+- **Legacy import (one-time, Phase 3B):** `src/lib/finance/legacyImport.ts` is a pure planner/runner driven by injected ports; `LegacyImportCard.vue` is the only live reader of `wallecx_expenses` and only appears while both `kaheeta_user_settings` flags (`legacy_expenses_imported_at`, `legacy_budgets_imported_at`) are empty. It maps decimals with `Math.round(amount * 100)`, keys rows as `legacy-<id>`, copies receipts through `pb.files.getToken()`, and sets the flags only after every verification check passes — so a failed run stays resumable. Never write those flags by hand, and never touch `note_encryption_salt` when updating settings.
+- The legacy Expenses UI is retired: its components, `expenseSchema.ts`, `expenseMapper.ts` and `expenseBudgetMapper.ts` are gone. `PAYMENT_MODES` survived the retirement in `src/lib/wallecx/paymentModes.ts` because split expenses still use it.
 
 ## The "wallecx" vs "kaheeta" boundary (read before renaming anything)
 

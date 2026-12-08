@@ -17,6 +17,7 @@ import {
 import type { FinanceAccount } from '@/types/finance/accounts/types'
 import type { FinanceCategory } from '@/types/finance/categories/types'
 import type { FinanceTransaction } from '@/types/finance/transactions/types'
+import LegacyImportCard from './LegacyImportCard.vue'
 import TransactionList from './TransactionList.vue'
 import TransactionsToolbar from './TransactionsToolbar.vue'
 import ManageTransaction from './ManageTransaction.vue'
@@ -242,6 +243,15 @@ function onCategoryCreated(category: FinanceCategory): void {
   categories.value = [...categories.value, category]
 }
 
+/**
+ * The legacy import may have created categories, budgets and ledger rows, so
+ * both the lookups and the visible page have to be refetched.
+ */
+async function onLegacyImported(): Promise<void> {
+  await loadLookups()
+  void loadTransactions()
+}
+
 // --- Delete (soft) ----------------------------------------------------------
 
 function deleteTransaction(record: FinanceTransaction): void {
@@ -318,6 +328,12 @@ onMounted(() => {
       <TabPanels>
         <TabPanel value="list">
           <div class="tx-tab-body">
+            <LegacyImportCard
+              :accounts="accounts"
+              @imported="onLegacyImported"
+              @accounts-changed="loadLookups"
+            />
+
             <TransactionsToolbar
               :filters="filters"
               :accounts="accounts"

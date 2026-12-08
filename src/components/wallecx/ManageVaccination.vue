@@ -31,7 +31,8 @@ const baseDialogRef = ref<InstanceType<typeof BaseMobileDialog> | null>(null);
 // date_administered is controlled by a direct v-model ref, NOT @primevue/forms.
 // PrimeVue Forms 4.4.0+ ignores initialValues/setFieldValue for a Form-bound DatePicker
 // (primefaces/primevue#8191, #7806) — only v-model binds reliably. Mirrors the
-// expenseDate/expiryDate pattern already used in ManageExpense.vue and ManageMembership.vue.
+// transactionDate/expiryDate pattern already used in ManageTransaction.vue and
+// ManageMembership.vue.
 const administeredDate = ref<Date | null>(null);
 const dateAdministeredError = ref<string>("");
 

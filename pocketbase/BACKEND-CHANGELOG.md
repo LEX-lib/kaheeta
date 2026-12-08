@@ -100,3 +100,44 @@ Snapshots live in `pocketbase/schema/`. Never edit history; append a new entry.
   - `list_records` returned `totalItems: 0` for categories, budgets, and transactions.
 - Rollback: The three ledger collections are new and empty until used. Delete the empty collections via MCP and record it. `kaheeta_user_settings` date fields are harmless if unused; leave them in place. Never delete user data.
 - Notes: `amount` on transactions is always positive; the `type` determines the sign. `client_id` is the idempotency key (manual UUID, import `legacy-<id>`). `wallecx_*` collections are untouched.
+
+### 2026-12-08 — Phase 3B — legacy expense import (data migration, no schema change)
+
+- Tool: `pocketbase.create_backup` (MCP); the import itself ran through the app's authenticated user API (`https://api.delveen.cc`, user token), never through MCP records.
+- Action: one-time data migration `wallecx_expenses` → `kaheeta_transactions`. No collections, fields, rules or indexes changed.
+- Backup key: `kaheeta-phase-3b-pre-import.zip` (created before the first write).
+- Written:
+  - `kaheeta_accounts` — `Legacy history` (cash, PHP, `opening_balance` 795,950, sort 5). Created by the in-app import card, not by the script.
+  - `kaheeta_categories` — Food, Transportation, Department Store, Clothing, Hardware (all `kind: expense`). Created by the in-app card before the date bug aborted the run.
+  - `kaheeta_transactions` — 21 rows, `type: expense`, `source: import`, `client_id: legacy-<legacyId>`, `legacy_id: <legacyId>`, `transaction_date` normalized from `YYYY-MM-DD 00:00:00.000Z` to the bare day, 4 receipts copied from the protected `wallecx_*` files.
+  - `kaheeta_user_settings` — `legacy_expenses_imported_at` / `legacy_budgets_imported_at` stamped at `2026-12-08 02:28:32.463Z`; `note_encryption_salt` untouched.
+- Verification:
+  - imported rows with `legacy_id != ""`: **21** (expected 21)
+  - sum of `amount`: **795,950** minor (expected 795,950)
+  - imported rows with a receipt: **4** (expected 4), each re-downloadable via a `pb.files` token (200, 560 KB–1.4 MB, `image/webp` + one `image/png`)
+  - all 21 rows on `Legacy history` (expected 21)
+  - duplicate `client_id`: **0**
+  - `Legacy history` balance: **0** (opening 795,950 − 795,950)
+  - PHP net worth before/after: **2,245,000 minor** (₱22,450.00), unchanged; USD unaffected
+  - legacy `wallecx_expenses` untouched: **21** rows, same receipts
+- Incidents: the first scripted pass stopped at row 21/21 on a PocketBase `429 Too Many Requests`; the import is idempotent, so a resumed pass skipped 20 and created the last row. No partial or duplicate rows resulted.
+- Rollback: delete `kaheeta_transactions` rows with `legacy_id != ""` (all 21), then `PATCH` the settings record's two flag fields back to `""`. The `Legacy history` account and the five categories may be deleted once no transaction references them. Never delete or modify `wallecx_*` — it is the source archive.
+- Notes: `kaheeta_user_settings` still has **no unique index on `user`**; the client re-reads and updates on 400/409, but adding `CREATE UNIQUE INDEX` remains an open follow-up.
+
+### 2026-12-08 — Phase 3B — unique index on `kaheeta_user_settings.user`
+
+- Tool: `pocketbase.update_collection`
+- Collection: `kaheeta_user_settings` (`pbc_1210438096`)
+- Action: index only. No fields, rules or data changed.
+- Indexes:
+  - added `CREATE UNIQUE INDEX \`idx_user_settings_user\` ON \`kaheeta_user_settings\` (\`user\`)`
+  - previous value was `indexes: []`
+- Backup key: `kaheeta-user-settings-unique-user-pre.zip`
+- Pre snapshot: `pocketbase/schema/20261208T024144Z-pre-user-settings-unique-index.json`
+- Post snapshot: `pocketbase/schema/20261208T024207Z-post-user-settings-unique-index.json`
+- Verification:
+  - `list_records` on `kaheeta_user_settings` returned 4 records with 4 distinct `user` values and zero duplicates before the change, so the index built cleanly.
+  - `get_collection` after the change returns the single index above, with all seven fields and the four rules (`list`/`view`/`create`/`update` = `user = @request.auth.id`, `delete` = `null`) unchanged.
+  - `useNotesCrypto` no longer races two writers into a duplicate salt record; `LegacyImportCard.setImportedFlags` already re-reads and updates on 400/409.
+- Rollback: `update_collection` with `indexes: []`. No data change, so nothing else to undo. Never drop the collection.
+- Notes: `user` is a single-select relation, but PocketBase does not imply uniqueness for relations — this index is what makes "one settings record per user" true. `note_encryption_salt` was not touched.

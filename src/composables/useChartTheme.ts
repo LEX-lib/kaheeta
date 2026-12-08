@@ -22,7 +22,7 @@ function readPalette(): string[] {
  *    on `options` triggers reinit() with the new colors.
  * 3. Tears down the observer in onBeforeUnmount.
  *
- * Returns 7 reactive refs. Consumers (e.g., ExpensesReportsView.vue) wire them
+ * Returns 7 reactive refs. Consumers (e.g., finance/ReportsView.vue) wire them
  * into a `chartOptions` computed; the dependency makes the chart re-render
  * automatically when the theme toggles.
  */

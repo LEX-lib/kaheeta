@@ -19,4 +19,8 @@ export type AddNote = Omit<Note, "id" | "created" | "updated">;
 export interface UserSettings extends RecordModel {
   user: string; // relation to users collection
   note_encryption_salt: string; // Base64 of the 16-byte PBKDF2 salt
+  // Phase 3B: set once by the legacy wallecx_expenses import. Both empty means
+  // the import has never completed and the Transactions card may offer it.
+  legacy_expenses_imported_at?: string;
+  legacy_budgets_imported_at?: string;
 }

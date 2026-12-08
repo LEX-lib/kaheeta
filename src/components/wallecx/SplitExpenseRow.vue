@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import dayjs from 'dayjs'
 import { formatCents } from '@/lib/wallecx/splitFormat'
-import { PAYMENT_MODES } from '@/lib/wallecx/expenseSchema'
+import { PAYMENT_MODES } from '@/lib/wallecx/paymentModes'
 import type { GroupMember, SplitExpense, SplitShare } from '@/types/wallecx/splits/types'
 
 const props = defineProps<{

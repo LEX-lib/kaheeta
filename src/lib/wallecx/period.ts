@@ -23,7 +23,7 @@ export function isValidPeriod(value: unknown): value is Period {
 /**
  * Returns the [from, to] Dayjs range for the selected period.
  * For 'custom', if either customFrom or customTo is null, falls back to today's
- * startOf/endOf day (does NOT throw). Caller (ExpensesReportsView) typically
+ * startOf/endOf day (does NOT throw). Caller (finance/ReportsView) typically
  * gates this behind a validation check, but the helper is defensive.
  */
 export function getPeriodRange(
